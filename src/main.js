@@ -41,6 +41,7 @@ export function createAppController(root) {
   function showEntrance() {
     handTracker.stopTrackingLoop();
     handTracker.stopCamera();
+    audioManager.startMusic('entrance');
     setCleanup(
       renderEntranceScreen(root, {
         audioManager,
@@ -79,6 +80,10 @@ export function createAppController(root) {
   function showLevelMap(newlyUnlockedId = null) {
     handTracker.stopTrackingLoop();
     handTracker.stopCamera();
+    audioManager.startMusic('map');
+    if (newlyUnlockedId) {
+      audioManager.playLevelUnlocked();
+    }
     setCleanup(
       renderLevelMapScreen(root, {
         saveData,
@@ -120,6 +125,7 @@ export function createAppController(root) {
 
   function showGameArena(level) {
     const needsTutorial = !saveData.tutorialCompleted && level.id === 'easy-01';
+    audioManager.startMusic('arena');
     setCleanup(
       renderGameArenaScreen(root, {
         level,
@@ -134,10 +140,7 @@ export function createAppController(root) {
         onLevelComplete(result) {
           const summary = recordLevelCompletion(saveData, result);
           window.__CHOBI_LAST_COMPLETION__ = { ...result, ...summary };
-          audioManager.playTone(523.25, 0.14, 'triangle', 0.26, 0);
-          audioManager.playTone(659.25, 0.14, 'triangle', 0.26, 0.1);
-          audioManager.playTone(783.99, 0.18, 'triangle', 0.28, 0.2);
-          audioManager.playTone(1046.5, 0.34, 'triangle', 0.3, 0.32);
+          audioManager.playVictoryFanfare(summary.isFinalGameComplete);
 
           closeActiveModal?.();
           closeActiveModal = openVictoryModal(root, {

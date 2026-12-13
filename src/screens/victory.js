@@ -182,7 +182,7 @@ export function openVictoryModal(
     if (el.dataset.earned === 'true') {
       const t = window.setTimeout(() => {
         el.classList.add('victory-star--revealed');
-        audioManager?.playTone(659.25 + idx * 140, 0.16, 'triangle', 0.25);
+        audioManager?.playStarReward(idx);
       }, 220 + idx * 240);
       starTimers.push(t);
     }

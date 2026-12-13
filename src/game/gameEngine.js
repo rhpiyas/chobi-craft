@@ -63,7 +63,7 @@ export class GestureGameplayBridge {
         const grabbed = this.engine.grabAt(pt.x, pt.y);
         if (grabbed) {
           this.holdingByGesture = true;
-          this.audioManager?.playTone(440, 0.06, 'sine', 0.2);
+          this.audioManager?.playGrab?.();
         }
       } else if (frame.isPinching && this.holdingByGesture && this.engine.activePieceId) {
         this.engine.dragTo(pt.x, pt.y);

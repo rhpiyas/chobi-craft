@@ -256,8 +256,7 @@ export function renderGameArenaScreen(
 
   function handleReleaseOutcome(result) {
     if (result.outcome === 'snapped') {
-      audioManager.playTone(783.99, 0.12, 'triangle', 0.25, 0);
-      audioManager.playTone(1046.5, 0.16, 'triangle', 0.25, 0.06);
+      audioManager.playCorrectPlace();
       updateHud();
       if (result.completed && !isCompleted) {
         isCompleted = true;
@@ -270,7 +269,7 @@ export function renderGameArenaScreen(
         }
       }
     } else if (result.outcome === 'incorrect') {
-      audioManager.playTone(220, 0.14, 'sawtooth', 0.14, 0);
+      audioManager.playIncorrectPlace();
       showToast('Try another spot!', 'warn');
     }
   }
@@ -320,12 +319,7 @@ export function renderGameArenaScreen(
       }
       const token = steps[idx];
       countdownNumber.textContent = token;
-      audioManager.playTone(
-        token === 'GO!' ? 880 : 523.25,
-        token === 'GO!' ? 0.2 : 0.1,
-        'triangle',
-        0.22
-      );
+      audioManager.playCountdownTick(token === 'GO!');
       idx += 1;
       countdownTimer = window.setTimeout(advance, token === 'GO!' ? 420 : 560);
     };
@@ -448,7 +442,7 @@ export function renderGameArenaScreen(
     pointerState = { visible: true, x, y, isPinching: true };
     const grabbed = engine.grabAt(x, y);
     if (grabbed) {
-      audioManager.playTone(440, 0.06, 'sine', 0.2);
+      audioManager.playGrab();
       puzzleCanvas.setPointerCapture?.(e.pointerId);
     }
   };
