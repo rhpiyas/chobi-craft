@@ -18,20 +18,39 @@
 - [x] Phase 11 — Victory Screen and Rewards
 - [x] Phase 12 — Sound and Visual Polish
 - [x] Phase 13 — Comprehensive Testing and Optimization
-- [ ] Phase 14 — Deployment and Documentation
+- [x] Phase 14 — Deployment and Documentation
 
 ---
 
-## Phase 1–12 (`a82ec92` .. `ec36241`, pushed)
+## Completed Phases Summary
 
-## Phase 13 — Comprehensive Testing and Optimization
+| Phase | Title | Commit | Status |
+| :--- | :--- | :--- | :--- |
+| 1 | Project Initialization | `a82ec92` | Pushed |
+| 2 | Game Entrance Screen | `a08b4c8` | Pushed |
+| 3 | Camera Permission and Hand Tracking | `c6bb95a` | Pushed |
+| 4 | Adventure Level Map | `c9fb6c0` | Pushed |
+| 5 | Level Selection and Navigation | `9eaa506` | Pushed |
+| 6 | Cartoon Artwork | `e55019b` | Pushed |
+| 7 | Puzzle Engine | `ebc5709` | Pushed |
+| 8 | Gesture-Based Gameplay | `f3ea962` | Pushed |
+| 9 | Scoring and Star Ratings | `3359c28` | Pushed |
+| 10 | Progression and Local Storage | `e0cd306` | Pushed |
+| 11 | Victory Screen and Rewards | `19384b5` | Pushed |
+| 12 | Sound and Visual Polish | `ec36241` | Pushed |
+| 13 | Comprehensive Testing and Optimization | `d2a7f48` | Pushed |
+| 14 | Deployment and Documentation | Pending | In Progress |
+
+---
+
+## Phase 14 — Deployment and Documentation
 - **Status:** Completed
-- **Implemented features:** Added comprehensive 30-level campaign & multi-viewport non-overlap unit suite (`tests/allLevelsEngine.test.js`) and full 16-piece Hard Level 10 Grand Champion E2E verification, tablet/mobile responsive layout assertions, and camera hardware/busy error matrix E2E coverage (`tests/e2e/comprehensive.spec.js`).
-- **Tests performed:** `npm run lint`, `npm run test` (25 unit tests), `npm run build`, and full Playwright E2E suite (11 E2E specs).
-- **Test results:** Passed (25/25 unit tests, 11/11 E2E tests, 0 console/HTTP errors).
-- **Discovered bugs:** Initial `#arena-countdown-overlay` had `hidden` attribute during async camera/image init before `startCountdown()` ran, allowing a brief race before `window.__CHOBI_ARENA__` mounted.
-- **Implemented fixes:** Kept `#arena-countdown-overlay` visible with a `"Loading..."` indicator during async puzzle/camera initialization until `3, 2, 1, GO!` completes (and hides cleanly if the first-time tutorial displays first).
-- **Commit hash:** Pending commit
-- **GitHub push status:** Pending push
-- **Remaining tasks:** Phase 14
-- **Known limitations:** Physical webcam testing unavailable unattended.
+- **Implemented features:** Added `.github/workflows/deploy.yml` (automated lint, unit tests, Vite build, and GitHub Pages deployment), verified relative `./` paths in `dist/index.html`, copied verified game screenshots into `docs/screenshots/`, and authored complete portfolio-ready `README.md`.
+- **Tests performed:** `npm run lint`, `npm run test` (25 unit tests), `npm run build`, `npm run test:e2e` (11 E2E specs), plus verification of `dist/index.html` asset paths and GitHub Pages deployment check.
+- **Test results:** Passed locally (25/25 unit tests, 11/11 E2E tests, 0 console/HTTP errors).
+- **Discovered bugs:** None
+- **Implemented fixes:** None
+- **Commit hash:** Pending final commit
+- **GitHub push status:** Pending final push
+- **Remaining tasks:** Enable GitHub Pages (`Settings -> Pages -> Source: GitHub Actions`) in repository settings if not yet enabled.
+- **Known limitations:** Physical human webcam tracking and real GitHub Pages live URL verification depend on user/repo settings.
