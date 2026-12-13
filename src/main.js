@@ -2,22 +2,25 @@ import './styles/global.css';
 import './styles/animations.css';
 import './styles/entrance.css';
 import './styles/camera.css';
+import './styles/map.css';
 import './styles/responsive.css';
 
 import { renderEntranceScreen } from './screens/entrance.js';
 import { renderCameraPermissionScreen } from './screens/cameraPermission.js';
+import { renderLevelMapScreen } from './screens/levelMap.js';
 import { AudioManager } from './services/audioManager.js';
-import { loadSaveData, saveGameData } from './services/storageManager.js';
+import { loadSaveData, resetSaveData, saveGameData } from './services/storageManager.js';
 import { HandTrackerController } from './tracking/handTracker.js';
 
 /**
  * Coordinates top-level Chobi-Craft screen transitions and shared services.
  */
 export function createAppController(root) {
-  const saveData = loadSaveData();
+  let saveData = loadSaveData();
   const audioManager = new AudioManager(saveData.settings);
   const handTracker = new HandTrackerController();
   let cleanupScreen = null;
+  let inputMode = 'camera';
 
   function setCleanup(fn) {
     if (typeof cleanupScreen === 'function') {
@@ -51,10 +54,12 @@ export function createAppController(root) {
         handTracker,
         audioManager,
         onReady() {
-          showLevelMapStub('camera');
+          inputMode = 'camera';
+          showLevelMap();
         },
         onUseFallback() {
-          showLevelMapStub('fallback');
+          inputMode = 'fallback';
+          showLevelMap();
         },
         onBack() {
           showEntrance();
@@ -63,24 +68,52 @@ export function createAppController(root) {
     );
   }
 
-  function showLevelMapStub(inputMode) {
+  function showLevelMap(newlyUnlockedId = null) {
+    handTracker.stopTrackingLoop();
+    handTracker.stopCamera();
+    setCleanup(
+      renderLevelMapScreen(root, {
+        saveData,
+        inputMode,
+        newlyUnlockedId,
+        audioManager,
+        onSelectLevel(level) {
+          showSelectedLevelStub(level);
+        },
+        onSaveSettings() {
+          saveGameData(saveData);
+        },
+        onResetProgress() {
+          saveData = resetSaveData();
+          audioManager.setMusicEnabled(saveData.settings.musicEnabled);
+          audioManager.setSfxEnabled(saveData.settings.sfxEnabled);
+          showLevelMap();
+        },
+        onBackToEntrance() {
+          showEntrance();
+        },
+      })
+    );
+  }
+
+  function showSelectedLevelStub(level) {
     setCleanup(null);
-    root.dataset.screen = 'level-map';
+    const unlocked = Boolean(saveData.levels[level.id]?.unlocked);
+    root.dataset.screen = 'level-selection-stub';
     root.innerHTML = `
       <main class="boot-stage">
-        <section class="boot-card" aria-label="Adventure Map Preview">
-          <h1>Adventure Map Ready</h1>
-          <p>Input mode: ${inputMode === 'fallback' ? 'Mouse / Touch Fallback' : 'MediaPipe Hand Tracking'} • Phase 4 mounts the 30-level map here.</p>
+        <section class="boot-card">
+          <h1>${level.difficulty.toUpperCase()} Level ${level.levelNumber}</h1>
+          <p>${unlocked ? `${level.title} (${level.pieces} pieces)` : 'Locked — Phase 5 adds the full Level Selection Modal.'}</p>
           <p style="margin-top: 1.25rem;">
-            <button type="button" id="back-to-camera-btn" class="game-btn-secondary">Camera Setup</button>
+            <button type="button" id="return-map-btn" class="game-btn-primary">BACK TO MAP</button>
           </p>
         </section>
       </main>
     `;
-    const backBtn = root.querySelector('#back-to-camera-btn');
-    backBtn?.addEventListener('click', () => {
+    root.querySelector('#return-map-btn')?.addEventListener('click', () => {
       audioManager.playButtonClick();
-      showCameraPermission();
+      showLevelMap();
     });
   }
 
@@ -89,6 +122,7 @@ export function createAppController(root) {
   return {
     handTracker,
     audioManager,
+    getSaveData: () => saveData,
     destroy() {
       setCleanup(null);
       handTracker.dispose();
