@@ -11,6 +11,7 @@ import { renderCameraPermissionScreen } from './screens/cameraPermission.js';
 import { renderLevelMapScreen } from './screens/levelMap.js';
 import { openLevelSelectionModal } from './screens/levelSelection.js';
 import { renderGameArenaScreen } from './screens/gameArena.js';
+import { openVictoryModal } from './screens/victory.js';
 import { recordLevelCompletion } from './game/progression.js';
 import { AudioManager } from './services/audioManager.js';
 import { loadSaveData, resetSaveData, saveGameData } from './services/storageManager.js';
@@ -133,6 +134,33 @@ export function createAppController(root) {
         onLevelComplete(result) {
           const summary = recordLevelCompletion(saveData, result);
           window.__CHOBI_LAST_COMPLETION__ = { ...result, ...summary };
+          audioManager.playTone(523.25, 0.14, 'triangle', 0.26, 0);
+          audioManager.playTone(659.25, 0.14, 'triangle', 0.26, 0.1);
+          audioManager.playTone(783.99, 0.18, 'triangle', 0.28, 0.2);
+          audioManager.playTone(1046.5, 0.34, 'triangle', 0.3, 0.32);
+
+          closeActiveModal?.();
+          closeActiveModal = openVictoryModal(root, {
+            ...result,
+            ...summary,
+            audioManager,
+            onNextLevel(nextLvl) {
+              closeActiveModal = null;
+              delete window.__CHOBI_LAST_COMPLETION__;
+              showGameArena(nextLvl);
+            },
+            onReplay(currLvl) {
+              closeActiveModal = null;
+              delete window.__CHOBI_LAST_COMPLETION__;
+              showGameArena(currLvl);
+            },
+            onBackToMap() {
+              closeActiveModal = null;
+              const unlockedId = summary.newlyUnlocked ? summary.nextLevelId : null;
+              delete window.__CHOBI_LAST_COMPLETION__;
+              showLevelMap(unlockedId);
+            },
+          });
         },
         onBackToMap() {
           const unlockedId = window.__CHOBI_LAST_COMPLETION__?.newlyUnlocked

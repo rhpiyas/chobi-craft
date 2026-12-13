@@ -135,6 +135,7 @@ test('simulated hand gestures complete a puzzle and handle tracking-loss pause/r
   });
 
   await expect(page.locator('#arena-progress-value')).toHaveText('4 / 4');
+  await expect(page.getByRole('heading', { name: 'LEVEL COMPLETE!' })).toBeVisible();
   await page.screenshot({ path: `${SCRATCH_DIR}/phase8-gesture-complete.png` });
 
   expect(errors).toEqual([]);

@@ -15,23 +15,23 @@
 - [x] Phase 8 — Gesture-Based Gameplay
 - [x] Phase 9 — Scoring and Star Ratings
 - [x] Phase 10 — Progression and Local Storage
-- [ ] Phase 11 — Victory Screen and Rewards
+- [x] Phase 11 — Victory Screen and Rewards
 - [ ] Phase 12 — Sound and Visual Polish
 - [ ] Phase 13 — Comprehensive Testing and Optimization
 - [ ] Phase 14 — Deployment and Documentation
 
 ---
 
-## Phase 1–9 (`a82ec92` .. `3359c28`, pushed)
+## Phase 1–10 (`a82ec92` .. `e0cd306`, pushed)
 
-## Phase 10 — Progression and Local Storage
+## Phase 11 — Victory Screen and Rewards
 - **Status:** Completed
-- **Implemented features:** Built `recordLevelCompletion` (`src/game/progression.js`) handling sequential level unlocking across Easy -> Medium -> Hard boundaries, preserving highest earned stars/scores and fastest completion times on replays, detecting personal records, flagging final game completion on `hard-10`, and persisting immediately to LocalStorage.
-- **Tests performed:** `npm run lint`, `npm run test` (22 unit tests including `tests/progression.test.js`), `npm run build`, `npm run test:e2e`.
-- **Test results:** Passed (22/22 unit tests, 8/8 E2E tests).
+- **Implemented features:** Implemented animated Victory modal (`src/screens/victory.js`) with Canvas confetti particles, sequential animated star rewards with chime tones, final score/time/previous-best comparison, `NEW PERSONAL RECORD!` indicator, Next Level / Replay / Back to Map controls, and Grand Champion completion celebration for `hard-10`.
+- **Tests performed:** `npm run lint`, `npm run test` (22 unit tests), `npm run build`, Playwright E2E (`tests/e2e/victory-flow.spec.js`) solving Level 1 end-to-end, verifying animated stars, clicking Next Level to load Level 2, confirming unlocked map & star totals survive browser reload, and inspecting victory screenshot.
+- **Test results:** Passed (22/22 unit tests, 9/9 E2E tests).
 - **Discovered bugs:** None
 - **Implemented fixes:** None
 - **Commit hash:** Pending commit
 - **GitHub push status:** Pending push
-- **Remaining tasks:** Phases 11–14
+- **Remaining tasks:** Phases 12–14
 - **Known limitations:** Physical webcam testing unavailable unattended.

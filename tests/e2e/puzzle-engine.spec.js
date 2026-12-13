@@ -58,7 +58,8 @@ test('puzzle engine renders pieces, supports drag/snap to completion, hint, and 
   await expect(page.locator('#arena-progress-value')).toHaveText('4 / 4');
   await page.screenshot({ path: `${SCRATCH_DIR}/phase7-arena-solved.png` });
 
-  await page.getByRole('button', { name: 'Restart' }).click();
+  await page.getByRole('button', { name: 'REPLAY' }).click();
+  await expect(page.locator('#arena-countdown-overlay')).toBeHidden({ timeout: 8000 });
   await expect(page.locator('#arena-progress-value')).toHaveText('0 / 4');
 
   expect(errors).toEqual([]);
