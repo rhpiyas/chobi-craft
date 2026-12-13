@@ -3,11 +3,14 @@ import './styles/animations.css';
 import './styles/entrance.css';
 import './styles/camera.css';
 import './styles/map.css';
+import './styles/arena.css';
 import './styles/responsive.css';
 
 import { renderEntranceScreen } from './screens/entrance.js';
 import { renderCameraPermissionScreen } from './screens/cameraPermission.js';
 import { renderLevelMapScreen } from './screens/levelMap.js';
+import { openLevelSelectionModal } from './screens/levelSelection.js';
+import { renderGameArenaScreen } from './screens/gameArena.js';
 import { AudioManager } from './services/audioManager.js';
 import { loadSaveData, resetSaveData, saveGameData } from './services/storageManager.js';
 import { HandTrackerController } from './tracking/handTracker.js';
@@ -20,9 +23,12 @@ export function createAppController(root) {
   const audioManager = new AudioManager(saveData.settings);
   const handTracker = new HandTrackerController();
   let cleanupScreen = null;
+  let closeActiveModal = null;
   let inputMode = 'camera';
 
   function setCleanup(fn) {
+    closeActiveModal?.();
+    closeActiveModal = null;
     if (typeof cleanupScreen === 'function') {
       cleanupScreen();
       cleanupScreen = null;
@@ -78,7 +84,21 @@ export function createAppController(root) {
         newlyUnlockedId,
         audioManager,
         onSelectLevel(level) {
-          showSelectedLevelStub(level);
+          if (closeActiveModal) {
+            return;
+          }
+          closeActiveModal = openLevelSelectionModal(root, {
+            level,
+            progress: saveData.levels[level.id],
+            audioManager,
+            onPlay(selectedLevel) {
+              closeActiveModal = null;
+              showGameArena(selectedLevel);
+            },
+            onClose() {
+              closeActiveModal = null;
+            },
+          });
         },
         onSaveSettings() {
           saveGameData(saveData);
@@ -96,25 +116,18 @@ export function createAppController(root) {
     );
   }
 
-  function showSelectedLevelStub(level) {
-    setCleanup(null);
-    const unlocked = Boolean(saveData.levels[level.id]?.unlocked);
-    root.dataset.screen = 'level-selection-stub';
-    root.innerHTML = `
-      <main class="boot-stage">
-        <section class="boot-card">
-          <h1>${level.difficulty.toUpperCase()} Level ${level.levelNumber}</h1>
-          <p>${unlocked ? `${level.title} (${level.pieces} pieces)` : 'Locked — Phase 5 adds the full Level Selection Modal.'}</p>
-          <p style="margin-top: 1.25rem;">
-            <button type="button" id="return-map-btn" class="game-btn-primary">BACK TO MAP</button>
-          </p>
-        </section>
-      </main>
-    `;
-    root.querySelector('#return-map-btn')?.addEventListener('click', () => {
-      audioManager.playButtonClick();
-      showLevelMap();
-    });
+  function showGameArena(level) {
+    setCleanup(
+      renderGameArenaScreen(root, {
+        level,
+        inputMode,
+        handTracker,
+        audioManager,
+        onBackToMap() {
+          showLevelMap();
+        },
+      })
+    );
   }
 
   showEntrance();
