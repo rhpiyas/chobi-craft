@@ -20,6 +20,7 @@ export function renderGameArenaScreen(
     handTracker,
     audioManager,
     onTutorialComplete,
+    onUseFallback,
     onBackToMap,
     onLevelComplete,
   }
@@ -127,6 +128,18 @@ export function renderGameArenaScreen(
           <div id="countdown-number" class="countdown-number countdown-number--prep">Loading...</div>
         </div>
 
+        <div id="arena-camera-error-overlay" class="countdown-overlay" hidden>
+          <div class="game-modal-card" role="alertdialog" aria-modal="true" aria-labelledby="arena-cam-err-title" style="text-align: center;">
+            <h2 id="arena-cam-err-title" class="modal-title">Camera Unavailable</h2>
+            <p id="arena-cam-err-msg" style="margin: 0 0 1.25rem; color: #cbd5e1;"></p>
+            <div class="level-modal-actions">
+              <button type="button" id="arena-cam-retry-btn" class="game-btn-primary">RETRY CAMERA</button>
+              <button type="button" id="arena-cam-fallback-btn" class="game-btn-secondary">USE MOUSE / TOUCH</button>
+              <button type="button" id="arena-cam-back-btn" class="game-btn-ghost">BACK TO MAP</button>
+            </div>
+          </div>
+        </div>
+
         <div id="arena-tracking-lost-overlay" class="countdown-overlay" hidden>
           <div class="game-modal-card" style="text-align: center;">
             <h2 class="modal-title">Hand Tracking Paused</h2>
@@ -166,6 +179,12 @@ export function renderGameArenaScreen(
   const tutorialStartBtn = root.querySelector('#tutorial-start-btn');
   const countdownOverlay = root.querySelector('#arena-countdown-overlay');
   const countdownNumber = root.querySelector('#countdown-number');
+  const cameraErrorOverlay = root.querySelector('#arena-camera-error-overlay');
+  const cameraErrTitle = root.querySelector('#arena-cam-err-title');
+  const cameraErrMsg = root.querySelector('#arena-cam-err-msg');
+  const cameraRetryBtn = root.querySelector('#arena-cam-retry-btn');
+  const cameraFallbackBtn = root.querySelector('#arena-cam-fallback-btn');
+  const cameraBackBtn = root.querySelector('#arena-cam-back-btn');
   const trackingLostOverlay = root.querySelector('#arena-tracking-lost-overlay');
   const trackingFallbackBtn = root.querySelector('#tracking-resume-fallback-btn');
   const pauseOverlay = root.querySelector('#arena-pause-overlay');
@@ -327,34 +346,73 @@ export function renderGameArenaScreen(
     advance();
   }
 
+  let arenaDebugApi = null;
+  let initAttempt = 0;
+
+  async function initCameraForArena() {
+    if (activeInputMode === 'fallback') {
+      trackingBadge.textContent = 'Mouse / Touch Ready';
+      gestureLabel.textContent = 'Mouse / Touch Mode';
+      return true;
+    }
+
+    const res = await handTracker.ensureCameraActive(videoEl);
+    if (disposed || res?.cancelled) {
+      return false;
+    }
+    handTracker.startTrackingLoop();
+    trackingBadge.textContent = 'Hand Tracking Active';
+    gestureLabel.textContent = 'Show Hand';
+    return true;
+  }
+
+  function showArenaCameraError(errInfo) {
+    countdownOverlay.hidden = true;
+    cameraErrTitle.textContent = errInfo?.title || 'Camera Initialization Error';
+    cameraErrMsg.textContent =
+      errInfo?.message || 'Unable to start the webcam stream cleanly. Please retry.';
+    cameraErrorOverlay.hidden = false;
+    trackingBadge.textContent = 'Camera Error';
+    gestureLabel.textContent = 'Retry Needed';
+  }
+
+  function finishArenaStartup() {
+    if (disposed) {
+      return;
+    }
+    cameraErrorOverlay.hidden = true;
+    lastFrameTime = performance.now();
+    if (rafId === null) {
+      rafId = window.requestAnimationFrame(renderLoop);
+    }
+
+    if (showTutorial) {
+      isCountingDown = true;
+      countdownOverlay.hidden = true;
+      tutorialOverlay.hidden = false;
+    } else {
+      startCountdown();
+    }
+  }
+
   async function initArena() {
+    initAttempt += 1;
+    const currentAttempt = initAttempt;
     syncCanvasDimensions();
     const width = Math.max(320, boardArea.clientWidth || 720);
     const height = Math.max(320, boardArea.clientHeight || 520);
 
-    const [puzzleImg] = await Promise.all([
-      loadPuzzleImage(level.imagePath),
-      activeInputMode !== 'fallback'
-        ? handTracker
-            .ensureCameraActive(videoEl)
-            .then(() => {
-              if (!disposed) {
-                handTracker.startTrackingLoop();
-                trackingBadge.textContent = 'Hand Tracking Active';
-                gestureLabel.textContent = 'Show Hand';
-              }
-            })
-            .catch(() => {
-              if (!disposed) {
-                activeInputMode = 'fallback';
-                trackingBadge.textContent = 'Mouse / Touch Fallback';
-                gestureLabel.textContent = 'Camera Unavailable';
-              }
-            })
-        : Promise.resolve(),
-    ]);
+    let puzzleImg = null;
+    try {
+      puzzleImg = await loadPuzzleImage(level.imagePath);
+    } catch (error) {
+      if (!disposed && currentAttempt === initAttempt) {
+        showToast(error?.message || 'Failed to load puzzle artwork.', 'warn');
+      }
+      return;
+    }
 
-    if (disposed) {
+    if (disposed || currentAttempt !== initAttempt) {
       return;
     }
 
@@ -389,6 +447,7 @@ export function renderGameArenaScreen(
       },
     });
 
+    unsubscribeTracker?.();
     unsubscribeTracker = handTracker.subscribe((frame) => {
       if (disposed) {
         return;
@@ -406,7 +465,7 @@ export function renderGameArenaScreen(
       });
     });
 
-    window.__CHOBI_ARENA__ = {
+    arenaDebugApi = {
       getEngine: () => engine,
       getElapsedMs: () => timer.getElapsedMs(),
       injectHandFrame(landmarks, handedness = 'Right') {
@@ -415,16 +474,18 @@ export function renderGameArenaScreen(
         return frame;
       },
     };
+    window.__CHOBI_ARENA__ = arenaDebugApi;
 
-    lastFrameTime = performance.now();
-    rafId = window.requestAnimationFrame(renderLoop);
-
-    if (showTutorial) {
-      isCountingDown = true;
-      countdownOverlay.hidden = true;
-      tutorialOverlay.hidden = false;
-    } else {
-      startCountdown();
+    try {
+      const ready = await initCameraForArena();
+      if (!ready || disposed || currentAttempt !== initAttempt) {
+        return;
+      }
+      finishArenaStartup();
+    } catch (errInfo) {
+      if (!disposed && currentAttempt === initAttempt) {
+        showArenaCameraError(errInfo);
+      }
     }
   }
 
@@ -533,11 +594,42 @@ export function renderGameArenaScreen(
     pauseOverlay.hidden = true;
     trackingLostOverlay.hidden = true;
     pauseBtn.textContent = 'Pause';
+    handTracker.resetGestureState();
     timer.reset();
     engine.reset();
     updateHud();
     startCountdown();
   };
+
+  cameraRetryBtn?.addEventListener('click', async () => {
+    audioManager.playButtonClick();
+    cameraErrorOverlay.hidden = true;
+    countdownNumber.textContent = 'Connecting Camera...';
+    countdownNumber.classList.add('countdown-number--prep');
+    countdownOverlay.hidden = false;
+    const retryAttempt = ++initAttempt;
+    try {
+      const ready = await initCameraForArena();
+      if (!ready || disposed || retryAttempt !== initAttempt) {
+        return;
+      }
+      finishArenaStartup();
+    } catch (errInfo) {
+      if (!disposed && retryAttempt === initAttempt) {
+        showArenaCameraError(errInfo);
+      }
+    }
+  });
+
+  cameraFallbackBtn?.addEventListener('click', () => {
+    audioManager.playButtonClick();
+    activeInputMode = 'fallback';
+    handTracker.enableFallbackMode();
+    onUseFallback?.();
+    trackingBadge.textContent = 'Mouse / Touch Fallback';
+    gestureLabel.textContent = 'Fallback Mode';
+    finishArenaStartup();
+  });
 
   hintBtn?.addEventListener('click', () => {
     audioManager.playButtonClick();
@@ -584,11 +676,13 @@ export function renderGameArenaScreen(
   };
   backBtn?.addEventListener('click', goBack);
   pauseMapBtn?.addEventListener('click', goBack);
+  cameraBackBtn?.addEventListener('click', goBack);
 
   initArena();
 
   return () => {
     disposed = true;
+    initAttempt += 1;
     window.clearTimeout(countdownTimer);
     window.clearTimeout(toastTimeout);
     if (rafId !== null) {
@@ -603,7 +697,7 @@ export function renderGameArenaScreen(
     puzzleCanvas.removeEventListener('pointercancel', handlePointerUp);
     handTracker.stopTrackingLoop();
     handTracker.stopCamera();
-    if (window.__CHOBI_ARENA__) {
+    if (arenaDebugApi && window.__CHOBI_ARENA__ === arenaDebugApi) {
       delete window.__CHOBI_ARENA__;
     }
   };

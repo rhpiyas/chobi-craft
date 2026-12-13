@@ -1,22 +1,37 @@
 import { MEDIAPIPE_CONFIG } from '../data/gameConfig.js';
 import { assetUrl } from '../utils/assetUrl.js';
-import { classifyCameraError, startCameraStream, stopMediaStream } from './camera.js';
+import {
+  classifyCameraError,
+  isStreamLive,
+  startCameraStream,
+  stopMediaStream,
+  waitForVideoReady,
+} from './camera.js';
 import { GestureDetector } from './gestureDetector.js';
+
+function waitMs(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
 
 /**
  * Manages MediaPipe HandLandmarker lifecycle, webcam frames, simulated test injection,
- * and clean resource teardown outside active gameplay.
+ * monotonic frame timestamps, and cancellation-safe resource teardown across transitions.
  */
 export class HandTrackerController {
   constructor(options = {}) {
     this.videoElement = null;
     this.stream = null;
     this.handLandmarker = null;
+    this.modelInitPromise = null;
     this.detector = new GestureDetector(options.gestureConfig);
     this.rafId = null;
     this.isRunning = false;
     this.isDetecting = false;
     this.lastVideoTime = -1;
+    this.lastDetectTimestampMs = 0;
+    this.sessionId = 0;
     this.subscribers = new Set();
     this.simulatedProvider = null;
     this.mode = 'uninitialized'; // 'uninitialized' | 'camera' | 'fallback' | 'error'
@@ -39,74 +54,127 @@ export class HandTrackerController {
     this.simulatedProvider = typeof providerFn === 'function' ? providerFn : null;
   }
 
+  resetGestureState() {
+    this.detector.reset();
+    this.lastFrame = null;
+  }
+
   async initializeModel() {
     if (this.handLandmarker) {
       return this.handLandmarker;
     }
-
-    try {
-      const visionPkg = await import('@mediapipe/tasks-vision');
-      const { FilesetResolver, HandLandmarker } = visionPkg;
-      const vision = await FilesetResolver.forVisionTasks(assetUrl(MEDIAPIPE_CONFIG.wasmBasePath));
-      const modelAssetPath = assetUrl(MEDIAPIPE_CONFIG.modelAssetPath);
-
-      try {
-        this.handLandmarker = await HandLandmarker.createFromOptions(vision, {
-          baseOptions: {
-            modelAssetPath,
-            delegate: 'GPU',
-          },
-          runningMode: 'VIDEO',
-          numHands: MEDIAPIPE_CONFIG.numHands,
-          minHandDetectionConfidence: MEDIAPIPE_CONFIG.minHandDetectionConfidence,
-          minHandPresenceConfidence: MEDIAPIPE_CONFIG.minHandPresenceConfidence,
-          minTrackingConfidence: MEDIAPIPE_CONFIG.minTrackingConfidence,
-        });
-      } catch {
-        // Fallback smoothly to CPU delegate if WebGL GPU delegate is unavailable.
-        this.handLandmarker = await HandLandmarker.createFromOptions(vision, {
-          baseOptions: {
-            modelAssetPath,
-            delegate: 'CPU',
-          },
-          runningMode: 'VIDEO',
-          numHands: MEDIAPIPE_CONFIG.numHands,
-          minHandDetectionConfidence: MEDIAPIPE_CONFIG.minHandDetectionConfidence,
-          minHandPresenceConfidence: MEDIAPIPE_CONFIG.minHandPresenceConfidence,
-          minTrackingConfidence: MEDIAPIPE_CONFIG.minTrackingConfidence,
-        });
-      }
-
-      return this.handLandmarker;
-    } catch (error) {
-      const wrapped = new Error(error?.message || 'Failed to load MediaPipe HandLandmarker');
-      wrapped.code = 'model-load-failed';
-      throw wrapped;
+    if (this.modelInitPromise) {
+      return this.modelInitPromise;
     }
+
+    this.modelInitPromise = (async () => {
+      try {
+        const visionPkg = await import('@mediapipe/tasks-vision');
+        const { FilesetResolver, HandLandmarker } = visionPkg;
+        const vision = await FilesetResolver.forVisionTasks(assetUrl(MEDIAPIPE_CONFIG.wasmBasePath));
+        const modelAssetPath = assetUrl(MEDIAPIPE_CONFIG.modelAssetPath);
+
+        try {
+          this.handLandmarker = await HandLandmarker.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath,
+              delegate: 'GPU',
+            },
+            runningMode: 'VIDEO',
+            numHands: MEDIAPIPE_CONFIG.numHands,
+            minHandDetectionConfidence: MEDIAPIPE_CONFIG.minHandDetectionConfidence,
+            minHandPresenceConfidence: MEDIAPIPE_CONFIG.minHandPresenceConfidence,
+            minTrackingConfidence: MEDIAPIPE_CONFIG.minTrackingConfidence,
+          });
+        } catch {
+          // Fallback smoothly to CPU delegate if WebGL GPU delegate is unavailable.
+          this.handLandmarker = await HandLandmarker.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath,
+              delegate: 'CPU',
+            },
+            runningMode: 'VIDEO',
+            numHands: MEDIAPIPE_CONFIG.numHands,
+            minHandDetectionConfidence: MEDIAPIPE_CONFIG.minHandDetectionConfidence,
+            minHandPresenceConfidence: MEDIAPIPE_CONFIG.minHandPresenceConfidence,
+            minTrackingConfidence: MEDIAPIPE_CONFIG.minTrackingConfidence,
+          });
+        }
+
+        return this.handLandmarker;
+      } catch (error) {
+        this.modelInitPromise = null;
+        const wrapped = new Error(error?.message || 'Failed to load MediaPipe HandLandmarker');
+        wrapped.code = 'model-load-failed';
+        throw wrapped;
+      }
+    })();
+
+    return this.modelInitPromise;
   }
 
   /**
-   * Requests camera access and initializes MediaPipe Hand Landmarker.
+   * Requests camera access and initializes (or reuses) the MediaPipe Hand Landmarker.
+   * Uses a session guard so superseded transitions never leak streams or clobber active arenas.
    * @param {HTMLVideoElement} videoElement
    */
   async initializeCameraAndModel(videoElement) {
     this.stopTrackingLoop();
-    this.stopCamera();
+    this.#stopStreamOnly();
+    this.sessionId += 1;
+    const activeSession = this.sessionId;
     this.videoElement = videoElement;
+    this.isDetecting = false;
+    this.lastVideoTime = -1;
+    this.resetGestureState();
+
+    const shouldAbort = () => activeSession !== this.sessionId;
 
     try {
       const [stream] = await Promise.all([
-        startCameraStream(videoElement),
+        this.#startCameraWithHardwareRetry(videoElement, shouldAbort),
         this.initializeModel(),
       ]);
+
+      if (shouldAbort()) {
+        stopMediaStream(stream, videoElement);
+        return { ok: false, cancelled: true };
+      }
+
       this.stream = stream;
       this.mode = 'camera';
-      this.detector.reset();
+      this.resetGestureState();
       return { ok: true, mode: 'camera' };
     } catch (error) {
-      this.stopCamera();
+      if (error?.code === 'cancelled' || shouldAbort()) {
+        return { ok: false, cancelled: true };
+      }
+      this.#stopStreamOnly();
       this.mode = 'error';
       throw classifyCameraError(error);
+    }
+  }
+
+  async #startCameraWithHardwareRetry(videoElement, shouldAbort) {
+    try {
+      return await startCameraStream(videoElement, { shouldAbort });
+    } catch (firstError) {
+      const transientHardwareLock =
+        !shouldAbort() &&
+        (firstError?.name === 'NotReadableError' ||
+          firstError?.name === 'TrackStartError' ||
+          firstError?.name === 'AbortError');
+      if (!transientHardwareLock) {
+        throw firstError;
+      }
+      // Physical webcams occasionally need a brief moment to release capture handles after stop().
+      await waitMs(180);
+      if (shouldAbort()) {
+        const err = new Error('Camera initialization superseded.');
+        err.code = 'cancelled';
+        throw err;
+      }
+      return startCameraStream(videoElement, { shouldAbort });
     }
   }
 
@@ -114,31 +182,40 @@ export class HandTrackerController {
     this.stopTrackingLoop();
     this.stopCamera();
     this.mode = 'fallback';
-    this.detector.reset();
+    this.resetGestureState();
   }
 
-  attachVideoElement(videoElement) {
+  async attachVideoElement(videoElement) {
     this.videoElement = videoElement;
-    if (videoElement && this.stream && videoElement.srcObject !== this.stream) {
-      videoElement.srcObject = this.stream;
-      videoElement.muted = true;
-      videoElement.playsInline = true;
-      videoElement.play().catch(() => {});
+    this.lastVideoTime = -1;
+    if (videoElement && this.stream) {
+      if (videoElement.srcObject !== this.stream) {
+        videoElement.srcObject = this.stream;
+        videoElement.muted = true;
+        videoElement.playsInline = true;
+      }
+      await waitForVideoReady(videoElement);
     }
   }
 
   async ensureCameraActive(videoElement) {
     if (this.mode === 'fallback') {
-      return false;
+      return { ok: false, mode: 'fallback' };
     }
-    this.attachVideoElement(videoElement);
-    const tracks = this.stream?.getVideoTracks?.() || [];
-    const hasLiveTrack = tracks.some((t) => t.readyState === 'live');
-    if (hasLiveTrack && this.handLandmarker) {
-      return true;
+    this.resetGestureState();
+    this.isDetecting = false;
+    this.lastVideoTime = -1;
+
+    if (isStreamLive(this.stream) && this.handLandmarker) {
+      try {
+        await this.attachVideoElement(videoElement);
+        return { ok: true, mode: 'camera' };
+      } catch {
+        // Fall through to full re-acquisition if the existing stream failed to decode on the new video element.
+      }
     }
-    await this.initializeCameraAndModel(videoElement);
-    return true;
+
+    return this.initializeCameraAndModel(videoElement);
   }
 
   startTrackingLoop() {
@@ -151,23 +228,33 @@ export class HandTrackerController {
         return;
       }
       this.#processCurrentVideoFrame();
-      this.rafId = window.requestAnimationFrame(tick);
+      if (this.isRunning) {
+        this.rafId = window.requestAnimationFrame(tick);
+      }
     };
     this.rafId = window.requestAnimationFrame(tick);
   }
 
   stopTrackingLoop() {
     this.isRunning = false;
+    this.isDetecting = false;
     if (this.rafId !== null) {
       window.cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
   }
 
-  stopCamera() {
+  #stopStreamOnly() {
     stopMediaStream(this.stream, this.videoElement);
     this.stream = null;
     this.lastVideoTime = -1;
+  }
+
+  stopCamera() {
+    this.sessionId += 1;
+    this.isDetecting = false;
+    this.#stopStreamOnly();
+    this.videoElement = null;
   }
 
   dispose() {
@@ -181,6 +268,7 @@ export class HandTrackerController {
       }
     }
     this.handLandmarker = null;
+    this.modelInitPromise = null;
     this.mode = 'uninitialized';
   }
 
@@ -216,7 +304,10 @@ export class HandTrackerController {
     this.isDetecting = true;
     try {
       this.lastVideoTime = currentTime;
-      const result = this.handLandmarker.detectForVideo(this.videoElement, nowMs);
+      const timestampMs = Math.max(Math.floor(nowMs), this.lastDetectTimestampMs + 1);
+      this.lastDetectTimestampMs = timestampMs;
+
+      const result = this.handLandmarker.detectForVideo(this.videoElement, timestampMs);
       const landmarks = result?.landmarks?.[0] || null;
       const handedness = result?.handednesses?.[0]?.[0]?.categoryName || 'Right';
       const frame = this.detector.processFrame(landmarks, nowMs, handedness);

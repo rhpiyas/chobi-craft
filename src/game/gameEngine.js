@@ -26,6 +26,21 @@ export class GestureGameplayBridge {
     this.trackingPaused = false;
     this.hasSeenHandOnce = false;
     this.holdingByGesture = false;
+    this.wasCountingDown = false;
+  }
+
+  /**
+   * Clears per-round gesture and tracking-loss state (e.g., on level restart).
+   */
+  reset(frame = null) {
+    const wasPaused = this.trackingPaused;
+    this.cursor = { visible: false, x: 0, y: 0, isPinching: false };
+    this.trackingPaused = false;
+    this.hasSeenHandOnce = false;
+    this.holdingByGesture = false;
+    if (wasPaused) {
+      this.onTrackingStateChange?.({ paused: false, state: 'reset', frame });
+    }
   }
 
   /**
@@ -35,6 +50,11 @@ export class GestureGameplayBridge {
     if (!frame || !this.engine?.layout) {
       return;
     }
+
+    if (isCountingDown && !this.wasCountingDown) {
+      this.reset(frame);
+    }
+    this.wasCountingDown = Boolean(isCountingDown);
 
     if (frame.hasHand) {
       this.hasSeenHandOnce = true;

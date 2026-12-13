@@ -28,22 +28,31 @@ export function createAppController(root) {
   let closeActiveModal = null;
   let inputMode = 'camera';
 
-  function setCleanup(fn) {
+  function cleanupCurrentScreen() {
     closeActiveModal?.();
     closeActiveModal = null;
     if (typeof cleanupScreen === 'function') {
       cleanupScreen();
       cleanupScreen = null;
     }
-    cleanupScreen = fn || null;
+  }
+
+  /**
+   * Always cleans up the active screen and any open modal BEFORE mounting the next screen.
+   * @param {() => (() => void) | void} mountFn
+   */
+  function mountScreen(mountFn) {
+    cleanupCurrentScreen();
+    const nextCleanup = mountFn();
+    cleanupScreen = typeof nextCleanup === 'function' ? nextCleanup : null;
   }
 
   function showEntrance() {
-    handTracker.stopTrackingLoop();
-    handTracker.stopCamera();
-    audioManager.startMusic('entrance');
-    setCleanup(
-      renderEntranceScreen(root, {
+    mountScreen(() => {
+      handTracker.stopTrackingLoop();
+      handTracker.stopCamera();
+      audioManager.startMusic('entrance');
+      return renderEntranceScreen(root, {
         audioManager,
         onSoundChange(enabled) {
           saveData.settings.musicEnabled = enabled;
@@ -53,12 +62,12 @@ export function createAppController(root) {
         onEnterArena() {
           showCameraPermission();
         },
-      })
-    );
+      });
+    });
   }
 
   function showCameraPermission() {
-    setCleanup(
+    mountScreen(() =>
       renderCameraPermissionScreen(root, {
         handTracker,
         audioManager,
@@ -78,14 +87,14 @@ export function createAppController(root) {
   }
 
   function showLevelMap(newlyUnlockedId = null) {
-    handTracker.stopTrackingLoop();
-    handTracker.stopCamera();
-    audioManager.startMusic('map');
-    if (newlyUnlockedId) {
-      audioManager.playLevelUnlocked();
-    }
-    setCleanup(
-      renderLevelMapScreen(root, {
+    mountScreen(() => {
+      handTracker.stopTrackingLoop();
+      handTracker.stopCamera();
+      audioManager.startMusic('map');
+      if (newlyUnlockedId) {
+        audioManager.playLevelUnlocked();
+      }
+      return renderLevelMapScreen(root, {
         saveData,
         inputMode,
         newlyUnlockedId,
@@ -119,15 +128,15 @@ export function createAppController(root) {
         onBackToEntrance() {
           showEntrance();
         },
-      })
-    );
+      });
+    });
   }
 
   function showGameArena(level) {
-    const needsTutorial = !saveData.tutorialCompleted && level.id === 'easy-01';
-    audioManager.startMusic('arena');
-    setCleanup(
-      renderGameArenaScreen(root, {
+    mountScreen(() => {
+      const needsTutorial = !saveData.tutorialCompleted && level.id === 'easy-01';
+      audioManager.startMusic('arena');
+      return renderGameArenaScreen(root, {
         level,
         inputMode,
         showTutorial: needsTutorial,
@@ -136,6 +145,9 @@ export function createAppController(root) {
         onTutorialComplete() {
           saveData.tutorialCompleted = true;
           saveGameData(saveData);
+        },
+        onUseFallback() {
+          inputMode = 'fallback';
         },
         onLevelComplete(result) {
           const summary = recordLevelCompletion(saveData, result);
@@ -172,8 +184,8 @@ export function createAppController(root) {
           delete window.__CHOBI_LAST_COMPLETION__;
           showLevelMap(unlockedId);
         },
-      })
-    );
+      });
+    });
   }
 
   showEntrance();
@@ -183,7 +195,7 @@ export function createAppController(root) {
     audioManager,
     getSaveData: () => saveData,
     destroy() {
-      setCleanup(null);
+      cleanupCurrentScreen();
       handTracker.dispose();
       audioManager.stopMusic();
     },

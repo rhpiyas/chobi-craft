@@ -67,4 +67,57 @@ describe('GestureGameplayBridge', () => {
     );
     expect(onTrackingStateChange).toHaveBeenCalledWith(expect.objectContaining({ paused: false }));
   });
+
+  it('clears prior hand-seen and tracking-paused state when countdown restarts', () => {
+    const level = LEVELS.find((l) => l.id === 'easy-01');
+    const engine = new PuzzleEngine({
+      level,
+      image: { width: 960, height: 720 },
+      playfieldWidth: 960,
+      playfieldHeight: 620,
+    });
+    const onTrackingStateChange = vi.fn();
+    const bridge = new GestureGameplayBridge({
+      engine,
+      audioManager: null,
+      onOutcome: vi.fn(),
+      onTrackingStateChange,
+    });
+
+    // Simulate hand tracked then lost during gameplay -> pauses
+    bridge.handleFrame(
+      {
+        hasHand: true,
+        trackingState: 'tracking',
+        cursor: { x: 0.5, y: 0.5 },
+        isPinching: false,
+        justPinched: false,
+        justReleased: false,
+      },
+      { isCountingDown: false, isManualPaused: false, isCompleted: false }
+    );
+    bridge.handleFrame(
+      { hasHand: false, trackingState: 'lost', isPinching: false },
+      { isCountingDown: false, isManualPaused: false, isCompleted: false }
+    );
+    expect(bridge.trackingPaused).toBe(true);
+
+    // Restart enters countdown -> clears trackingPaused and prior hasSeenHandOnce
+    bridge.handleFrame(
+      { hasHand: false, trackingState: 'lost', isPinching: false },
+      { isCountingDown: true, isManualPaused: false, isCompleted: false }
+    );
+    expect(bridge.trackingPaused).toBe(false);
+    expect(bridge.hasSeenHandOnce).toBe(false);
+    expect(onTrackingStateChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ paused: false, state: 'reset' })
+    );
+
+    // After countdown finishes with still no hand present yet, does not false-pause
+    bridge.handleFrame(
+      { hasHand: false, trackingState: 'lost', isPinching: false },
+      { isCountingDown: false, isManualPaused: false, isCompleted: false }
+    );
+    expect(bridge.trackingPaused).toBe(false);
+  });
 });

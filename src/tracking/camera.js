@@ -39,6 +39,10 @@ export const CAMERA_ERROR_INFO = {
   },
 };
 
+export function isStreamLive(stream) {
+  return Boolean(stream?.getVideoTracks?.().some((track) => track.readyState === 'live'));
+}
+
 /**
  * Normalizes a DOMException or camera setup failure into a structured error descriptor.
  * @param {unknown} error
@@ -73,11 +77,12 @@ export function classifyCameraError(error) {
 /**
  * Checks environment prerequisites and requests video-only webcam stream (never audio).
  * @param {HTMLVideoElement} videoElement
- * @param {{ timeoutMs?: number }} [options]
+ * @param {{ timeoutMs?: number, shouldAbort?: () => boolean }} [options]
  * @returns {Promise<MediaStream>}
  */
 export async function startCameraStream(videoElement, options = {}) {
   const timeoutMs = options.timeoutMs ?? 12000;
+  const shouldAbort = options.shouldAbort || (() => false);
 
   if (typeof window !== 'undefined' && window.isSecureContext === false) {
     const err = new Error('Camera access requires a secure HTTPS or localhost context.');
@@ -111,27 +116,48 @@ export async function startCameraStream(videoElement, options = {}) {
     'Timed out waiting for camera access.'
   );
 
-  if (!videoElement) {
+  if (shouldAbort() || !videoElement) {
     stopMediaStream(stream);
-    throw new Error('Missing video element for camera stream.');
+    const err = new Error(
+      shouldAbort() ? 'Camera initialization superseded.' : 'Missing video element for camera stream.'
+    );
+    err.code = shouldAbort() ? 'cancelled' : 'camera-error';
+    throw err;
   }
 
   videoElement.srcObject = stream;
   videoElement.muted = true;
   videoElement.playsInline = true;
 
-  await withTimeout(
-    waitForVideoReady(videoElement),
-    timeoutMs,
-    'Timed out waiting for video frames.'
-  );
+  try {
+    await withTimeout(
+      waitForVideoReady(videoElement),
+      timeoutMs,
+      'Timed out waiting for video frames.'
+    );
+  } catch (err) {
+    stopMediaStream(stream, videoElement);
+    throw err;
+  }
+
+  if (shouldAbort()) {
+    stopMediaStream(stream, videoElement);
+    const err = new Error('Camera initialization superseded.');
+    err.code = 'cancelled';
+    throw err;
+  }
 
   return stream;
 }
 
-function waitForVideoReady(video) {
+export function waitForVideoReady(video) {
   return new Promise((resolve, reject) => {
+    const isDecoded = () => video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0;
+
     const finish = () => {
+      if (!isDecoded()) {
+        return;
+      }
       cleanup();
       video
         .play()
@@ -144,14 +170,18 @@ function waitForVideoReady(video) {
     };
     const cleanup = () => {
       video.removeEventListener('loadeddata', finish);
+      video.removeEventListener('canplay', finish);
+      video.removeEventListener('loadedmetadata', finish);
       video.removeEventListener('error', fail);
     };
 
-    if (video.readyState >= 2 && video.videoWidth > 0) {
+    if (isDecoded()) {
       finish();
       return;
     }
-    video.addEventListener('loadeddata', finish, { once: true });
+    video.addEventListener('loadeddata', finish);
+    video.addEventListener('canplay', finish);
+    video.addEventListener('loadedmetadata', finish);
     video.addEventListener('error', fail, { once: true });
   });
 }
