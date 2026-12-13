@@ -10,7 +10,7 @@
 - [x] Phase 3 — Camera Permission and Hand Tracking
 - [x] Phase 4 — Adventure Level Map
 - [x] Phase 5 — Level Selection and Navigation
-- [ ] Phase 6 — Cartoon Artwork
+- [x] Phase 6 — Cartoon Artwork
 - [ ] Phase 7 — Puzzle Engine
 - [ ] Phase 8 — Gesture-Based Gameplay
 - [ ] Phase 9 — Scoring and Star Ratings
@@ -26,15 +26,16 @@
 ## Phase 2 — Game Entrance Screen (`a08b4c8`, pushed)
 ## Phase 3 — Camera Permission and Hand Tracking (`c6bb95a`, pushed)
 ## Phase 4 — Adventure Level Map (`c9fb6c0`, pushed)
+## Phase 5 — Level Selection and Navigation (`9eaa506`, pushed)
 
-## Phase 5 — Level Selection and Navigation
+## Phase 6 — Cartoon Artwork
 - **Status:** Completed
-- **Implemented features:** Animated Level Selection modal (`src/screens/levelSelection.js`) showing difficulty, level number, piece count, best score, best completion time, earned stars, PLAY/Close controls for unlocked levels, and unlock instructions for locked levels. Implemented Game Arena navigation & `3, 2, 1, GO!` countdown (`src/screens/gameArena.js`, `src/styles/arena.css`) ensuring timer starts strictly after tracking readiness and countdown completion.
-- **Tests performed:** `npm run lint`, `npm run test` (11/11), `npm run build`, Playwright E2E verifying locked modal, unlocked modal, PLAY transition, `00:00` hold during countdown, timer start after `GO!`, and Back to Map cleanup.
-- **Test results:** Passed (11/11 unit tests, 5/5 E2E tests, 0 console errors).
-- **Discovered bugs:** None
-- **Implemented fixes:** None
+- **Implemented features:** Created 30 unique, original cartoon-style puzzle scenes (`scripts/generate-puzzles.mjs`, `scripts/artwork/svgPrimitives.mjs`, `scenesEasy.mjs`, `scenesMedium.mjs`, `scenesHard.mjs`) rendered to optimized `960x720` WebP files in `public/assets/puzzles/{easy,medium,hard}/level-01..10.webp`, with progressive visual density and full-frame detail across Easy, Medium, and Hard. Added `src/services/assetLoader.js` for cached image preloading.
+- **Tests performed:** `npm run generate:puzzles`, `tests/assets.test.js` (checking existence, WebP format, `960x720` dimensions, and uniqueness across all 30 files), visual inspection of rendered WebP artworks, `npm run lint`, `npm run test`, `npm run build`, and Playwright browser check (`tests/e2e/assets-load.spec.js`) loading all 30 WebP assets over HTTP.
+- **Test results:** Passed (all 30 WebP assets verified `960x720` on disk and loaded cleanly in Chrome).
+- **Discovered bugs:** Initial Hard/Medium scenes (`medium-02`, `hard-07`, `hard-09`) had sparse upper sky regions that would create low-contrast top tiles when sliced 4×4.
+- **Implemented fixes:** Enriched `scenesMedium.mjs` and `scenesHard.mjs` with full-frame clouds, sunbeams, schools of fish, volcanic glow, auroras, floating crystal islands, and background architecture.
 - **Commit hash:** Pending commit
 - **GitHub push status:** Pending push
-- **Remaining tasks:** Phases 6–14
+- **Remaining tasks:** Phases 7–14
 - **Known limitations:** Physical webcam testing unavailable unattended.
