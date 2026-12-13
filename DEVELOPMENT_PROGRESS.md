@@ -11,7 +11,7 @@
 - [x] Phase 4 — Adventure Level Map
 - [x] Phase 5 — Level Selection and Navigation
 - [x] Phase 6 — Cartoon Artwork
-- [ ] Phase 7 — Puzzle Engine
+- [x] Phase 7 — Puzzle Engine
 - [ ] Phase 8 — Gesture-Based Gameplay
 - [ ] Phase 9 — Scoring and Star Ratings
 - [ ] Phase 10 — Progression and Local Storage
@@ -27,15 +27,16 @@
 ## Phase 3 — Camera Permission and Hand Tracking (`c6bb95a`, pushed)
 ## Phase 4 — Adventure Level Map (`c9fb6c0`, pushed)
 ## Phase 5 — Level Selection and Navigation (`9eaa506`, pushed)
+## Phase 6 — Cartoon Artwork (`e55019b`, pushed)
 
-## Phase 6 — Cartoon Artwork
+## Phase 7 — Puzzle Engine
 - **Status:** Completed
-- **Implemented features:** Created 30 unique, original cartoon-style puzzle scenes (`scripts/generate-puzzles.mjs`, `scripts/artwork/svgPrimitives.mjs`, `scenesEasy.mjs`, `scenesMedium.mjs`, `scenesHard.mjs`) rendered to optimized `960x720` WebP files in `public/assets/puzzles/{easy,medium,hard}/level-01..10.webp`, with progressive visual density and full-frame detail across Easy, Medium, and Hard. Added `src/services/assetLoader.js` for cached image preloading.
-- **Tests performed:** `npm run generate:puzzles`, `tests/assets.test.js` (checking existence, WebP format, `960x720` dimensions, and uniqueness across all 30 files), visual inspection of rendered WebP artworks, `npm run lint`, `npm run test`, `npm run build`, and Playwright browser check (`tests/e2e/assets-load.spec.js`) loading all 30 WebP assets over HTTP.
-- **Test results:** Passed (all 30 WebP assets verified `960x720` on disk and loaded cleanly in Chrome).
-- **Discovered bugs:** Initial Hard/Medium scenes (`medium-02`, `hard-07`, `hard-09`) had sparse upper sky regions that would create low-contrast top tiles when sliced 4×4.
-- **Implemented fixes:** Enriched `scenesMedium.mjs` and `scenesHard.mjs` with full-frame clouds, sunbeams, schools of fish, volcanic glow, auroras, floating crystal islands, and background architecture.
+- **Implemented features:** Built reusable puzzle generation, layout, collision, and Canvas rendering engine (`src/game/puzzleEngine.js`, `src/game/puzzlePiece.js`, `src/game/collision.js`). Dynamically slices images by configured rows/cols (`2×2`, `2×3`, `3×3`, `4×4`), shuffles into non-overlapping tray slots, supports hit-testing, hover/drag elevation, smart target snapping, locked piece permanence, responsive resize relayout, Hint highlighting, Pause/Resume, and Restart.
+- **Tests performed:** `npm run lint`, `npm run test` (15 unit tests validating all 30 levels' piece counts, non-identity shuffle, zero tray overlap, snap thresholds, locked permanence, and resize alignment), `npm run build`, and Playwright E2E verifying live Canvas rendering, Hint, full drag-to-snap puzzle assembly, Restart, and screenshot visual inspection.
+- **Test results:** Passed (15/15 unit tests, 7/7 E2E tests, 0 console errors).
+- **Discovered bugs:** Initial `clampPieceToPlayfield` clamped tray pieces using unscaled board width instead of scaled tray rect width, shifting edge pieces onto neighbors.
+- **Implemented fixes:** Updated `clampPieceToPlayfield` in `src/game/collision.js` to clamp using each piece's active rendered scale.
 - **Commit hash:** Pending commit
 - **GitHub push status:** Pending push
-- **Remaining tasks:** Phases 7–14
+- **Remaining tasks:** Phases 8–14
 - **Known limitations:** Physical webcam testing unavailable unattended.
