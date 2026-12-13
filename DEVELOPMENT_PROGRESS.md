@@ -17,21 +17,21 @@
 - [x] Phase 10 — Progression and Local Storage
 - [x] Phase 11 — Victory Screen and Rewards
 - [x] Phase 12 — Sound and Visual Polish
-- [ ] Phase 13 — Comprehensive Testing and Optimization
+- [x] Phase 13 — Comprehensive Testing and Optimization
 - [ ] Phase 14 — Deployment and Documentation
 
 ---
 
-## Phase 1–11 (`a82ec92` .. `19384b5`, pushed)
+## Phase 1–12 (`a82ec92` .. `ec36241`, pushed)
 
-## Phase 12 — Sound and Visual Polish
+## Phase 13 — Comprehensive Testing and Optimization
 - **Status:** Completed
-- **Implemented features:** Expanded `AudioManager` (`src/services/audioManager.js`) with distinct Entrance, Adventure Map, and Arena background music themes plus dedicated SFX methods (`playButtonHover`, `playButtonClick`, `playGrab`, `playCorrectPlace`, `playIncorrectPlace`, `playCountdownTick`, `playLevelUnlocked`, `playStarReward`, `playVictoryFanfare`) respecting autoplay unlock and reduced-motion/mute preferences. Wired sound cues across all screens and puzzle events.
-- **Tests performed:** `npm run lint`, `npm run test` (23 unit tests including `tests/audioManager.test.js`), `npm run build`, `npm run test:e2e`.
-- **Test results:** Passed (23/23 unit tests, 9/9 E2E tests).
-- **Discovered bugs:** None
-- **Implemented fixes:** None
+- **Implemented features:** Added comprehensive 30-level campaign & multi-viewport non-overlap unit suite (`tests/allLevelsEngine.test.js`) and full 16-piece Hard Level 10 Grand Champion E2E verification, tablet/mobile responsive layout assertions, and camera hardware/busy error matrix E2E coverage (`tests/e2e/comprehensive.spec.js`).
+- **Tests performed:** `npm run lint`, `npm run test` (25 unit tests), `npm run build`, and full Playwright E2E suite (11 E2E specs).
+- **Test results:** Passed (25/25 unit tests, 11/11 E2E tests, 0 console/HTTP errors).
+- **Discovered bugs:** Initial `#arena-countdown-overlay` had `hidden` attribute during async camera/image init before `startCountdown()` ran, allowing a brief race before `window.__CHOBI_ARENA__` mounted.
+- **Implemented fixes:** Kept `#arena-countdown-overlay` visible with a `"Loading..."` indicator during async puzzle/camera initialization until `3, 2, 1, GO!` completes (and hides cleanly if the first-time tutorial displays first).
 - **Commit hash:** Pending commit
 - **GitHub push status:** Pending push
-- **Remaining tasks:** Phases 13–14
+- **Remaining tasks:** Phase 14
 - **Known limitations:** Physical webcam testing unavailable unattended.

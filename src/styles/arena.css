@@ -491,6 +491,10 @@
   text-shadow: 0 8px 0 #b45309, 0 18px 40px rgba(245, 158, 11, 0.6);
 }
 
+.countdown-number--prep {
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+}
+
 @media (max-width: 860px) {
   .arena-stage {
     grid-template-columns: 1fr;

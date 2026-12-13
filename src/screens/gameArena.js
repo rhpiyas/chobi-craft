@@ -123,8 +123,8 @@ export function renderGameArenaScreen(
           </div>
         </div>
 
-        <div id="arena-countdown-overlay" class="countdown-overlay" aria-live="assertive" hidden>
-          <div id="countdown-number" class="countdown-number">3</div>
+        <div id="arena-countdown-overlay" class="countdown-overlay" aria-live="assertive">
+          <div id="countdown-number" class="countdown-number countdown-number--prep">Loading...</div>
         </div>
 
         <div id="arena-tracking-lost-overlay" class="countdown-overlay" hidden>
@@ -305,6 +305,7 @@ export function renderGameArenaScreen(
     countdownOverlay.hidden = false;
     const steps = ['3', '2', '1', 'GO!'];
     let idx = 0;
+    countdownNumber.classList.remove('countdown-number--prep');
 
     const advance = () => {
       if (disposed) {
@@ -420,6 +421,7 @@ export function renderGameArenaScreen(
 
     if (showTutorial) {
       isCountingDown = true;
+      countdownOverlay.hidden = true;
       tutorialOverlay.hidden = false;
     } else {
       startCountdown();
