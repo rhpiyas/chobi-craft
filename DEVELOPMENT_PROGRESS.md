@@ -7,7 +7,7 @@
 
 - [x] Phase 1 — Project Initialization
 - [x] Phase 2 — Game Entrance Screen
-- [ ] Phase 3 — Camera Permission and Hand Tracking
+- [x] Phase 3 — Camera Permission and Hand Tracking
 - [ ] Phase 4 — Adventure Level Map
 - [ ] Phase 5 — Level Selection and Navigation
 - [ ] Phase 6 — Cartoon Artwork
@@ -34,16 +34,22 @@
 
 ## Phase 2 — Game Entrance Screen
 - **Status:** Completed
-- **Implemented features:** Full-screen animated Chobi-Craft entrance (`src/screens/entrance.js`), custom puzzle-hand SVG emblem (`public/assets/logos/chobi-craft-logo.svg`), animated floating jigsaw puzzle pieces, aurora/hills backdrop, 60fps Canvas sparkle particle system, glowing `GO TO ARENA` button, Web Audio sound toggle with LocalStorage persistence (`storageManager.js`, `audioManager.js`), and responsive layout rules.
-- **Tests performed:** `npm run lint`, `npm run test` (6 unit tests including `storageManager`), `npm run build`, and Playwright E2E verifying logo load, sound toggle persistence across reload, navigation to `camera-permission`, desktop (`1280x800`) and mobile (`390x844`) layout overflow, and visual screenshot inspection.
-- **Test results:** Passed (6/6 unit tests, 1/1 E2E test, 0 console/HTTP errors, 0 horizontal overflow).
-- **Discovered bugs:**
-  1. Pulsing `transform: scale(1.03)` on `GO TO ARENA` caused Playwright stability check failures due to continuous bounding-box shifting.
-  2. Initial `0.7s` hero fade-in caught mobile screenshot mid-opacity after navigation back.
-- **Implemented fixes:**
-  1. Switched `pulseAura` to animate glowing `box-shadow` rings without changing button dimensions.
-  2. Tightened `entrancePop` to `0.38s` for snappy screen transitions.
+- **Implemented features:** Full-screen animated Chobi-Craft entrance (`src/screens/entrance.js`), custom SVG logo, floating jigsaw pieces, particle field, glowing `GO TO ARENA` button, Web Audio sound toggle + LocalStorage persistence.
+- **Tests performed:** `npm run lint`, `npm run test` (6/6), `npm run build`, Playwright E2E desktop + mobile.
+- **Test results:** Passed
+- **Discovered bugs:** Scale pulse broke button click stability; initial fade-in delayed screenshot visibility.
+- **Implemented fixes:** Shadow-only `pulseAura`; faster `entrancePop`.
+- **Commit hash:** `a08b4c8`
+- **GitHub push status:** Pushed to `origin/main`
+
+## Phase 3 — Camera Permission and Hand Tracking
+- **Status:** Completed
+- **Implemented features:** Synced MediaPipe WASM binaries and `hand_landmarker.task` locally into `public/assets/models/`. Built `camera.js` (secure context, video-only `getUserMedia`, structured error handling for denied/missing/in-use/unsupported/insecure/model-load failures), `smoothing.js` (`CursorSmoother`), `gestureDetector.js` (mirrored X mapping, left/right hand support, palm-scaled pinch hysteresis, tracking-loss grace handling), `handTracker.js` (GPU->CPU delegate fallback, non-overlapping frame loop, stream cleanup outside gameplay), `gestureCursor.js` (skeleton canvas overlay), and `cameraPermission.js` screen.
+- **Tests performed:** `npm run lint`, `npm run test` (10 unit tests including `GestureDetector` & `classifyCameraError`), `npm run build`, Playwright E2E verifying real fake-camera MediaPipe HandLandmarker initialization, stream cleanup on navigation, and `NotAllowedError` fallback UI.
+- **Test results:** Passed (10/10 unit tests, 3/3 E2E tests, 0 console/HTTP errors).
+- **Discovered bugs:** Initial `entrancePop` opacity `0` captured dimmed modal mid-fade in E2E screenshot.
+- **Implemented fixes:** Tightened `entrancePop` starting opacity to `0.72` and verified full opacity in tests.
 - **Commit hash:** Pending commit
 - **GitHub push status:** Pending push
-- **Remaining tasks:** Phases 3–14
-- **Known limitations:** Physical webcam testing unavailable unattended.
+- **Remaining tasks:** Phases 4–14
+- **Known limitations:** Physical real-human webcam tracking cannot be tested unattended; verified via Chromium fake camera stream + local MediaPipe model + unit-tested landmark sequences.
