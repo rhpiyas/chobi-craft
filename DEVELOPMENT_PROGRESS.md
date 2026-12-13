@@ -13,7 +13,7 @@
 - [x] Phase 6 — Cartoon Artwork
 - [x] Phase 7 — Puzzle Engine
 - [x] Phase 8 — Gesture-Based Gameplay
-- [ ] Phase 9 — Scoring and Star Ratings
+- [x] Phase 9 — Scoring and Star Ratings
 - [ ] Phase 10 — Progression and Local Storage
 - [ ] Phase 11 — Victory Screen and Rewards
 - [ ] Phase 12 — Sound and Visual Polish
@@ -22,18 +22,16 @@
 
 ---
 
-## Phase 1–7 (`a82ec92` .. `ebc5709`, pushed)
+## Phase 1–8 (`a82ec92` .. `f3ea962`, pushed)
 
-## Phase 8 — Gesture-Based Gameplay
+## Phase 9 — Scoring and Star Ratings
 - **Status:** Completed
-- **Implemented features:** Built `GestureGameplayBridge` (`src/game/gameEngine.js`) connecting real-time mirrored hand landmarks (left & right hand) to `PuzzleEngine` cursor hover, pinch-to-grab, elevated glowing drag, smart release-to-snap, incorrect drop feedback, and safe held-piece cancellation on tracking loss. Added live hand skeleton overlay rendering in the arena camera card, automatic tracking-loss pause/auto-resume overlay with Mouse/Touch fallback button, and first-time interactive 3-step Gesture Tutorial before Level 1.
-- **Tests performed:** `npm run lint`, `npm run test` (17 unit tests including `GestureGameplayBridge`), `npm run build`, Playwright E2E (`tests/e2e/gesture-gameplay.spec.js`) solving a full 4-piece puzzle via simulated left/right hand landmark pinch/drag/release frames, plus tracking-loss pause/resume and visual screenshot inspection.
-- **Test results:** Passed (17/17 unit tests, 8/8 E2E tests, 0 console errors).
-- **Discovered bugs:**
-  1. Unattended webcam tracking frames emitting `trackingState: 'lost'` cancelled `engine.activePieceId` mid-mouse-drag when pointer fallback was used alongside camera mode.
-- **Implemented fixes:**
-  1. Added `holdingByGesture` ownership tracking inside `GestureGameplayBridge` so tracking-loss cleanup only cancels gesture-held pieces without interrupting mouse/pointer drags.
+- **Implemented features:** Built pause-aware `PuzzleTimer` (`src/game/timer.js`) and scoring/star calculation (`src/game/scoring.js`) supporting Easy (`1000`), Medium (`2000`), and Hard (`3000`) base scores, `2x` speed multiplier cap without division-by-zero, gold/silver/bronze star thresholds across all 4 grid tiers, live projected score & star HUD updates in `gameArena.js`, and immediate timer freeze upon completion.
+- **Tests performed:** `npm run lint`, `npm run test` (20 unit tests including `tests/scoring.test.js`), `npm run build`, `npm run test:e2e` (8 E2E specs).
+- **Test results:** Passed (20/20 unit tests, 8/8 E2E tests).
+- **Discovered bugs:** None
+- **Implemented fixes:** None
 - **Commit hash:** Pending commit
 - **GitHub push status:** Pending push
-- **Remaining tasks:** Phases 9–14
-- **Known limitations:** Physical human webcam tracking cannot be tested unattended; verified via Chromium fake camera stream, local MediaPipe model, and simulated 21-point hand landmark sequences.
+- **Remaining tasks:** Phases 10–14
+- **Known limitations:** Physical webcam testing unavailable unattended.

@@ -1,16 +1,11 @@
 import { DIFFICULTIES } from '../data/gameConfig.js';
 import { GestureGameplayBridge } from '../game/gameEngine.js';
 import { PuzzleEngine } from '../game/puzzleEngine.js';
+import { calculateScore, calculateStars, evaluateLevelCompletion } from '../game/scoring.js';
+import { formatClock, PuzzleTimer } from '../game/timer.js';
 import { loadPuzzleImage } from '../services/assetLoader.js';
 import { drawHandSkeletonOverlay } from '../tracking/gestureCursor.js';
 import { assetUrl } from '../utils/assetUrl.js';
-
-function formatClock(totalSeconds) {
-  const safe = Math.max(0, Math.floor(totalSeconds));
-  const mins = String(Math.floor(safe / 60)).padStart(2, '0');
-  const secs = String(safe % 60).padStart(2, '0');
-  return `${mins}:${secs}`;
-}
 
 /**
  * Full Game Arena screen managing puzzle initialization, canvas loop,
@@ -175,6 +170,8 @@ export function renderGameArenaScreen(
   const trackingFallbackBtn = root.querySelector('#tracking-resume-fallback-btn');
   const pauseOverlay = root.querySelector('#arena-pause-overlay');
   const timerValue = root.querySelector('#arena-timer-value');
+  const scoreValue = root.querySelector('#arena-score-value');
+  const starsPill = root.querySelector('#arena-stars-pill');
   const progressValue = root.querySelector('#arena-progress-value');
   const feedbackToast = root.querySelector('#arena-feedback-toast');
 
@@ -197,7 +194,7 @@ export function renderGameArenaScreen(
   let isPaused = false;
   let isTrackingLostPaused = false;
   let isCompleted = false;
-  let activeElapsedMs = 0;
+  const timer = new PuzzleTimer();
   let lastFrameTime = performance.now();
   let pointerState = { visible: false, x: 0, y: 0, isPinching: false };
   let toastTimeout = null;
@@ -238,8 +235,23 @@ export function renderGameArenaScreen(
     if (!engine) {
       return;
     }
-    timerValue.textContent = formatClock(activeElapsedMs / 1000);
+    const elapsedSec = timer.getElapsedSeconds();
+    timerValue.textContent = formatClock(elapsedSec);
     progressValue.textContent = `${engine.getPlacedCount()} / ${level.pieces}`;
+    if (scoreValue) {
+      const projected =
+        isCountingDown || elapsedSec <= 0
+          ? diff.baseScore * 2
+          : calculateScore(elapsedSec, level);
+      scoreValue.textContent = String(projected);
+    }
+    if (starsPill) {
+      const projectedStars = calculateStars(elapsedSec, level);
+      const starEls = starsPill.querySelectorAll('.hud-star');
+      starEls.forEach((el, idx) => {
+        el.classList.toggle('hud-star--lit', idx < projectedStars);
+      });
+    }
   }
 
   function handleReleaseOutcome(result) {
@@ -249,11 +261,12 @@ export function renderGameArenaScreen(
       updateHud();
       if (result.completed && !isCompleted) {
         isCompleted = true;
-        const elapsedSeconds = Math.max(0.5, activeElapsedMs / 1000);
+        const elapsedSeconds = timer.stop();
+        const evaluation = evaluateLevelCompletion(elapsedSeconds, level);
         if (onLevelComplete) {
-          onLevelComplete({ level, elapsedSeconds });
+          onLevelComplete({ level, ...evaluation });
         } else {
-          showToast('Puzzle Complete!', 'success');
+          showToast(`Complete! ${evaluation.score} pts • ${evaluation.stars}★`, 'success');
         }
       }
     } else if (result.outcome === 'incorrect') {
@@ -271,7 +284,7 @@ export function renderGameArenaScreen(
 
     if (engine) {
       if (!isCountingDown && !isPaused && !isTrackingLostPaused && !isCompleted) {
-        activeElapsedMs += dt * 1000;
+        timer.tick(dt);
         updateHud();
       }
       engine.stepAnimations(dt);
@@ -288,6 +301,8 @@ export function renderGameArenaScreen(
 
   function startCountdown() {
     isCountingDown = true;
+    timer.reset();
+    updateHud();
     countdownOverlay.hidden = false;
     const steps = ['3', '2', '1', 'GO!'];
     let idx = 0;
@@ -299,6 +314,7 @@ export function renderGameArenaScreen(
       if (idx >= steps.length) {
         countdownOverlay.hidden = true;
         isCountingDown = false;
+        timer.start();
         lastFrameTime = performance.now();
         return;
       }
@@ -366,8 +382,12 @@ export function renderGameArenaScreen(
         isTrackingLostPaused = paused;
         trackingLostOverlay.hidden = !paused;
         if (paused) {
+          timer.pause();
           trackingBadge.textContent = 'Hand Lost • Paused';
         } else if (state === 'tracking') {
+          if (!isCountingDown && !isPaused && !isCompleted) {
+            timer.resume();
+          }
           trackingBadge.textContent = 'Hand Tracking Active';
           lastFrameTime = performance.now();
         }
@@ -393,7 +413,7 @@ export function renderGameArenaScreen(
 
     window.__CHOBI_ARENA__ = {
       getEngine: () => engine,
-      getElapsedMs: () => activeElapsedMs,
+      getElapsedMs: () => timer.getElapsedMs(),
       injectHandFrame(landmarks, handedness = 'Right') {
         const frame = handTracker.detector.processFrame(landmarks, performance.now(), handedness);
         handTracker.emit(frame);
@@ -496,6 +516,11 @@ export function renderGameArenaScreen(
       return;
     }
     isPaused = forcePause !== null ? forcePause : !isPaused;
+    if (isPaused) {
+      timer.pause();
+    } else if (!isTrackingLostPaused) {
+      timer.resume();
+    }
     pauseOverlay.hidden = !isPaused;
     pauseBtn.textContent = isPaused ? 'Resume' : 'Pause';
     lastFrameTime = performance.now();
@@ -512,7 +537,7 @@ export function renderGameArenaScreen(
     pauseOverlay.hidden = true;
     trackingLostOverlay.hidden = true;
     pauseBtn.textContent = 'Pause';
-    activeElapsedMs = 0;
+    timer.reset();
     engine.reset();
     updateHud();
     startCountdown();
