@@ -267,6 +267,56 @@
   line-height: 1.45;
 }
 
+.tutorial-card {
+  width: min(640px, 100%);
+  text-align: center;
+}
+
+.tutorial-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+}
+
+.tutorial-step {
+  padding: 0.9rem 0.7rem;
+  border-radius: 18px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1.5px solid rgba(125, 211, 252, 0.35);
+}
+
+.tutorial-step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  margin-bottom: 0.45rem;
+  background: #fde047;
+  color: #1e1b4b;
+  font-family: var(--font-display);
+  font-weight: 900;
+}
+
+.tutorial-step strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: #7dd3fc;
+}
+
+.tutorial-step p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+
+@media (max-width: 680px) {
+  .tutorial-steps-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .tracking-status-badge {
   display: inline-block;
   margin-top: 0.45rem;

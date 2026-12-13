@@ -25,6 +25,7 @@ test('puzzle engine renders pieces, supports drag/snap to completion, hint, and 
 
   await page.locator('.map-node[data-level-id="easy-01"]').click();
   await page.getByRole('button', { name: 'PLAY' }).click();
+  await page.getByRole('button', { name: 'START PUZZLE' }).click();
   await expect(page.locator('#arena-countdown-overlay')).toBeHidden({ timeout: 8000 });
 
   await page.getByRole('button', { name: 'Hint' }).click();

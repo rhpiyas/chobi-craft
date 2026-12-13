@@ -1,6 +1,8 @@
 import { DIFFICULTIES } from '../data/gameConfig.js';
+import { GestureGameplayBridge } from '../game/gameEngine.js';
 import { PuzzleEngine } from '../game/puzzleEngine.js';
 import { loadPuzzleImage } from '../services/assetLoader.js';
+import { drawHandSkeletonOverlay } from '../tracking/gestureCursor.js';
 import { assetUrl } from '../utils/assetUrl.js';
 
 function formatClock(totalSeconds) {
@@ -12,11 +14,20 @@ function formatClock(totalSeconds) {
 
 /**
  * Full Game Arena screen managing puzzle initialization, canvas loop,
- * controls (Pause, Restart, Hint, Sound, Back), and pointer/gesture hooks.
+ * gesture gameplay bridge, interactive tutorial, tracking-loss pause, and pointer fallback.
  */
 export function renderGameArenaScreen(
   root,
-  { level, inputMode, handTracker, audioManager, onBackToMap, onLevelComplete }
+  {
+    level,
+    inputMode,
+    showTutorial = false,
+    handTracker,
+    audioManager,
+    onTutorialComplete,
+    onBackToMap,
+    onLevelComplete,
+  }
 ) {
   const diff = DIFFICULTIES[level.difficulty];
   root.dataset.screen = 'game-arena';
@@ -79,7 +90,7 @@ export function renderGameArenaScreen(
           </div>
 
           <div class="arena-guide-card">
-            <h2>Controls</h2>
+            <h2>Hand Controls</h2>
             <p id="arena-tracking-badge" class="tracking-status-badge">
               ${inputMode === 'fallback' ? 'Mouse / Touch Ready' : 'Verifying Hand Tracking...'}
             </p>
@@ -91,8 +102,48 @@ export function renderGameArenaScreen(
           </div>
         </aside>
 
-        <div id="arena-countdown-overlay" class="countdown-overlay" aria-live="assertive">
+        <div id="arena-tutorial-overlay" class="countdown-overlay" hidden>
+          <div class="game-modal-card tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+            <h2 id="tutorial-title" class="modal-title">How to Play with Gestures</h2>
+            <div class="tutorial-steps-grid">
+              <div class="tutorial-step">
+                <span class="tutorial-step-num">1</span>
+                <strong>Move</strong>
+                <p>Point your index finger to glide the blue cursor across the tray.</p>
+              </div>
+              <div class="tutorial-step">
+                <span class="tutorial-step-num">2</span>
+                <strong>Pinch &amp; Grab</strong>
+                <p>Pinch your thumb and index finger together over a piece to pick it up.</p>
+              </div>
+              <div class="tutorial-step">
+                <span class="tutorial-step-num">3</span>
+                <strong>Snap &amp; Score</strong>
+                <p>Separate your fingers over the matching board slot to lock it in!</p>
+              </div>
+            </div>
+            <div class="level-modal-actions" style="margin-top: 1.2rem;">
+              <button type="button" id="tutorial-start-btn" class="game-btn-primary">START PUZZLE</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="arena-countdown-overlay" class="countdown-overlay" aria-live="assertive" hidden>
           <div id="countdown-number" class="countdown-number">3</div>
+        </div>
+
+        <div id="arena-tracking-lost-overlay" class="countdown-overlay" hidden>
+          <div class="game-modal-card" style="text-align: center;">
+            <h2 class="modal-title">Hand Tracking Paused</h2>
+            <p style="margin: 0 0 1.2rem; color: #cbd5e1;">
+              Hold your hand clearly in front of the camera to resume automatically.
+            </p>
+            <div class="level-modal-actions">
+              <button type="button" id="tracking-resume-fallback-btn" class="game-btn-secondary">
+                Use Mouse / Touch
+              </button>
+            </div>
+          </div>
         </div>
 
         <div id="arena-pause-overlay" class="countdown-overlay" hidden>
@@ -113,10 +164,15 @@ export function renderGameArenaScreen(
   const boardArea = root.querySelector('#arena-board-area');
   const puzzleCanvas = root.querySelector('#puzzle-canvas');
   const videoEl = root.querySelector('#arena-cam-video');
+  const camOverlay = root.querySelector('#arena-cam-overlay');
   const trackingBadge = root.querySelector('#arena-tracking-badge');
   const gestureLabel = root.querySelector('#arena-gesture-label');
+  const tutorialOverlay = root.querySelector('#arena-tutorial-overlay');
+  const tutorialStartBtn = root.querySelector('#tutorial-start-btn');
   const countdownOverlay = root.querySelector('#arena-countdown-overlay');
   const countdownNumber = root.querySelector('#countdown-number');
+  const trackingLostOverlay = root.querySelector('#arena-tracking-lost-overlay');
+  const trackingFallbackBtn = root.querySelector('#tracking-resume-fallback-btn');
   const pauseOverlay = root.querySelector('#arena-pause-overlay');
   const timerValue = root.querySelector('#arena-timer-value');
   const progressValue = root.querySelector('#arena-progress-value');
@@ -135,13 +191,17 @@ export function renderGameArenaScreen(
   let countdownTimer = null;
   let rafId = null;
   let engine = null;
+  let gestureBridge = null;
+  let unsubscribeTracker = null;
   let isCountingDown = true;
   let isPaused = false;
+  let isTrackingLostPaused = false;
   let isCompleted = false;
   let activeElapsedMs = 0;
   let lastFrameTime = performance.now();
   let pointerState = { visible: false, x: 0, y: 0, isPinching: false };
   let toastTimeout = null;
+  let activeInputMode = inputMode;
 
   function showToast(text, kind = 'info') {
     if (!feedbackToast) {
@@ -210,13 +270,17 @@ export function renderGameArenaScreen(
     lastFrameTime = now;
 
     if (engine) {
-      if (!isCountingDown && !isPaused && !isCompleted) {
+      if (!isCountingDown && !isPaused && !isTrackingLostPaused && !isCompleted) {
         activeElapsedMs += dt * 1000;
         updateHud();
       }
       engine.stepAnimations(dt);
       const ctx = puzzleCanvas.getContext('2d');
-      engine.render(ctx, pointerState);
+      const activeCursor =
+        gestureBridge?.cursor?.visible && activeInputMode !== 'fallback'
+          ? gestureBridge.cursor
+          : pointerState;
+      engine.render(ctx, activeCursor);
     }
 
     rafId = window.requestAnimationFrame(renderLoop);
@@ -259,7 +323,7 @@ export function renderGameArenaScreen(
 
     const [puzzleImg] = await Promise.all([
       loadPuzzleImage(level.imagePath),
-      inputMode !== 'fallback'
+      activeInputMode !== 'fallback'
         ? handTracker
             .ensureCameraActive(videoEl)
             .then(() => {
@@ -271,6 +335,7 @@ export function renderGameArenaScreen(
             })
             .catch(() => {
               if (!disposed) {
+                activeInputMode = 'fallback';
                 trackingBadge.textContent = 'Mouse / Touch Fallback';
                 gestureLabel.textContent = 'Camera Unavailable';
               }
@@ -290,14 +355,61 @@ export function renderGameArenaScreen(
     });
     updateHud();
 
+    gestureBridge = new GestureGameplayBridge({
+      engine,
+      audioManager,
+      onOutcome: handleReleaseOutcome,
+      onTrackingStateChange({ paused, state }) {
+        if (disposed || activeInputMode === 'fallback') {
+          return;
+        }
+        isTrackingLostPaused = paused;
+        trackingLostOverlay.hidden = !paused;
+        if (paused) {
+          trackingBadge.textContent = 'Hand Lost • Paused';
+        } else if (state === 'tracking') {
+          trackingBadge.textContent = 'Hand Tracking Active';
+          lastFrameTime = performance.now();
+        }
+      },
+    });
+
+    unsubscribeTracker = handTracker.subscribe((frame) => {
+      if (disposed) {
+        return;
+      }
+      drawHandSkeletonOverlay(camOverlay, frame);
+      if (activeInputMode !== 'fallback') {
+        gestureLabel.textContent = frame.hasHand
+          ? `${frame.handedness}: ${frame.gestureLabel}`
+          : frame.gestureLabel;
+      }
+      gestureBridge.handleFrame(frame, {
+        isCountingDown,
+        isManualPaused: isPaused,
+        isCompleted,
+      });
+    });
+
     window.__CHOBI_ARENA__ = {
       getEngine: () => engine,
       getElapsedMs: () => activeElapsedMs,
+      injectHandFrame(landmarks, handedness = 'Right') {
+        const frame = handTracker.detector.processFrame(landmarks, performance.now(), handedness);
+        handTracker.emit(frame);
+        return frame;
+      },
     };
 
     lastFrameTime = performance.now();
     rafId = window.requestAnimationFrame(renderLoop);
-    startCountdown();
+
+    if (showTutorial) {
+      isCountingDown = true;
+      tutorialOverlay.hidden = false;
+    } else {
+      startCountdown();
+    }
   }
 
   function toCanvasCoords(clientX, clientY) {
@@ -309,7 +421,7 @@ export function renderGameArenaScreen(
   }
 
   const handlePointerDown = (e) => {
-    if (!engine || isCountingDown || isPaused || isCompleted) {
+    if (!engine || isCountingDown || isPaused || isTrackingLostPaused || isCompleted) {
       return;
     }
     const { x, y } = toCanvasCoords(e.clientX, e.clientY);
@@ -329,7 +441,7 @@ export function renderGameArenaScreen(
     pointerState.x = x;
     pointerState.y = y;
     pointerState.visible = true;
-    if (isCountingDown || isPaused || isCompleted) {
+    if (isCountingDown || isPaused || isTrackingLostPaused || isCompleted) {
       return;
     }
     if (engine.activePieceId) {
@@ -341,7 +453,7 @@ export function renderGameArenaScreen(
 
   const handlePointerUp = (e) => {
     pointerState.isPinching = false;
-    if (!engine || isCountingDown || isPaused || isCompleted) {
+    if (!engine || isCountingDown || isPaused || isTrackingLostPaused || isCompleted) {
       return;
     }
     const result = engine.releaseActive();
@@ -361,6 +473,24 @@ export function renderGameArenaScreen(
   puzzleCanvas.addEventListener('pointerup', handlePointerUp);
   puzzleCanvas.addEventListener('pointercancel', handlePointerUp);
 
+  tutorialStartBtn?.addEventListener('click', () => {
+    audioManager.playButtonClick();
+    tutorialOverlay.hidden = true;
+    onTutorialComplete?.();
+    startCountdown();
+  });
+
+  trackingFallbackBtn?.addEventListener('click', () => {
+    audioManager.playButtonClick();
+    activeInputMode = 'fallback';
+    isTrackingLostPaused = false;
+    trackingLostOverlay.hidden = true;
+    handTracker.enableFallbackMode();
+    trackingBadge.textContent = 'Mouse / Touch Fallback';
+    gestureLabel.textContent = 'Fallback Mode';
+    lastFrameTime = performance.now();
+  });
+
   const togglePause = (forcePause = null) => {
     if (isCountingDown || isCompleted) {
       return;
@@ -377,8 +507,10 @@ export function renderGameArenaScreen(
     }
     window.clearTimeout(countdownTimer);
     isPaused = false;
+    isTrackingLostPaused = false;
     isCompleted = false;
     pauseOverlay.hidden = true;
+    trackingLostOverlay.hidden = true;
     pauseBtn.textContent = 'Pause';
     activeElapsedMs = 0;
     engine.reset();
@@ -388,7 +520,7 @@ export function renderGameArenaScreen(
 
   hintBtn?.addEventListener('click', () => {
     audioManager.playButtonClick();
-    if (!engine || isCountingDown || isPaused || isCompleted) {
+    if (!engine || isCountingDown || isPaused || isTrackingLostPaused || isCompleted) {
       return;
     }
     const hintPiece = engine.triggerHint();
@@ -441,6 +573,7 @@ export function renderGameArenaScreen(
     if (rafId !== null) {
       window.cancelAnimationFrame(rafId);
     }
+    unsubscribeTracker?.();
     resizeObserver?.disconnect();
     window.removeEventListener('resize', syncCanvasDimensions);
     puzzleCanvas.removeEventListener('pointerdown', handlePointerDown);

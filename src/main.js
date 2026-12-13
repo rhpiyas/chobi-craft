@@ -117,12 +117,18 @@ export function createAppController(root) {
   }
 
   function showGameArena(level) {
+    const needsTutorial = !saveData.tutorialCompleted && level.id === 'easy-01';
     setCleanup(
       renderGameArenaScreen(root, {
         level,
         inputMode,
+        showTutorial: needsTutorial,
         handTracker,
         audioManager,
+        onTutorialComplete() {
+          saveData.tutorialCompleted = true;
+          saveGameData(saveData);
+        },
         onBackToMap() {
           showLevelMap();
         },

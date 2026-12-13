@@ -40,6 +40,7 @@ test('level selection modal handles locked/unlocked states and countdown before 
 
   await dialog.getByRole('button', { name: 'PLAY' }).click();
   await expect(page.locator('#app')).toHaveAttribute('data-screen', 'game-arena');
+  await page.getByRole('button', { name: 'START PUZZLE' }).click();
   await expect(page.locator('#arena-countdown-overlay')).toBeVisible();
   await expect(page.locator('#arena-timer-value')).toHaveText('00:00');
   await page.screenshot({ path: `${SCRATCH_DIR}/phase5-arena-countdown.png` });
