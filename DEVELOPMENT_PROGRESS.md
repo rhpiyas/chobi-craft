@@ -6,7 +6,7 @@
 ## Phase Checklist
 
 - [x] Phase 1 — Project Initialization
-- [ ] Phase 2 — Game Entrance Screen
+- [x] Phase 2 — Game Entrance Screen
 - [ ] Phase 3 — Camera Permission and Hand Tracking
 - [ ] Phase 4 — Adventure Level Map
 - [ ] Phase 5 — Level Selection and Navigation
@@ -24,16 +24,26 @@
 
 ## Phase 1 — Project Initialization
 - **Status:** Completed
-- **Implemented features:** Initialized `package.json` with Vite 6, Vitest 3, ESLint 9, Playwright, `@mediapipe/tasks-vision`, `@resvg/resvg-js`, `sharp`, and `svgo`. Configured relative Vite subpath `base: './'`, Playwright fake media-stream setup (`--use-fake-ui-for-media-stream`, `--use-fake-device-for-media-stream`, camera-only permission), `src/data/gameConfig.js`, 30-level schema in `src/data/levels.js`, `src/utils/assetUrl.js`, `public/favicon.svg`, `scripts/sync-mediapipe-assets.mjs`, and bootstrap shell.
-- **Tests performed:** `npm run lint`, `npm run test` (3 unit tests), `npm run build`, `npm run dev` startup verification (`VITE v6.4.6 ready in 45 ms`), and `npm run test:e2e` (Playwright smoke test).
-- **Test results:** All checks passed (`lint`: 0 errors, `test`: 3/3 passed, `build`: succeeded in 35ms, `test:e2e`: 1/1 passed with 0 console/HTTP errors).
+- **Implemented features:** Initialized Vite 6, Vitest 3, ESLint 9, Playwright, `@mediapipe/tasks-vision`, `@resvg/resvg-js`, `sharp`, `svgo`, project folder layout, 30-level schema, favicon, and MediaPipe sync script.
+- **Tests performed:** `npm run lint`, `npm run test` (3/3), `npm run build`, `npm run dev`, `npm run test:e2e` (1/1).
+- **Test results:** Passed
+- **Discovered bugs:** Vitest initially picked up Playwright spec; missing favicon 404.
+- **Implemented fixes:** Added `vitest.config.js` and `public/favicon.svg`.
+- **Commit hash:** `a82ec92`
+- **GitHub push status:** Pushed to `origin/main`
+
+## Phase 2 — Game Entrance Screen
+- **Status:** Completed
+- **Implemented features:** Full-screen animated Chobi-Craft entrance (`src/screens/entrance.js`), custom puzzle-hand SVG emblem (`public/assets/logos/chobi-craft-logo.svg`), animated floating jigsaw puzzle pieces, aurora/hills backdrop, 60fps Canvas sparkle particle system, glowing `GO TO ARENA` button, Web Audio sound toggle with LocalStorage persistence (`storageManager.js`, `audioManager.js`), and responsive layout rules.
+- **Tests performed:** `npm run lint`, `npm run test` (6 unit tests including `storageManager`), `npm run build`, and Playwright E2E verifying logo load, sound toggle persistence across reload, navigation to `camera-permission`, desktop (`1280x800`) and mobile (`390x844`) layout overflow, and visual screenshot inspection.
+- **Test results:** Passed (6/6 unit tests, 1/1 E2E test, 0 console/HTTP errors, 0 horizontal overflow).
 - **Discovered bugs:**
-  1. `vitest run` initially collected `tests/e2e/smoke.spec.js` and failed on Playwright `test()`.
-  2. Playwright caught a missing `favicon.ico` 404 error in initial smoke test.
+  1. Pulsing `transform: scale(1.03)` on `GO TO ARENA` caused Playwright stability check failures due to continuous bounding-box shifting.
+  2. Initial `0.7s` hero fade-in caught mobile screenshot mid-opacity after navigation back.
 - **Implemented fixes:**
-  1. Added `vitest.config.js` scoping unit tests to `tests/**/*.test.js` and excluding `tests/e2e/**`.
-  2. Added `public/favicon.svg` and linked it from `index.html`.
+  1. Switched `pulseAura` to animate glowing `box-shadow` rings without changing button dimensions.
+  2. Tightened `entrancePop` to `0.38s` for snappy screen transitions.
 - **Commit hash:** Pending commit
 - **GitHub push status:** Pending push
-- **Remaining tasks:** Phases 2–14
-- **Known limitations:** Physical webcam testing unavailable unattended; Playwright uses Chromium fake camera streams and simulated hand landmarks.
+- **Remaining tasks:** Phases 3–14
+- **Known limitations:** Physical webcam testing unavailable unattended.

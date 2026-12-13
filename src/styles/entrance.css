@@ -1,0 +1,273 @@
+.entrance-screen {
+  position: relative;
+  min-height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1.5rem 3.5rem;
+  background:
+    radial-gradient(circle at 20% 18%, rgba(56, 189, 248, 0.35), transparent 44%),
+    radial-gradient(circle at 82% 24%, rgba(236, 72, 153, 0.3), transparent 42%),
+    radial-gradient(circle at 50% 80%, rgba(16, 185, 129, 0.28), transparent 52%),
+    linear-gradient(165deg, #1e1b4b 0%, #312e81 42%, #1d3557 76%, #0f172a 100%);
+}
+
+.entrance-particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.entrance-aurora {
+  position: absolute;
+  width: 56vw;
+  height: 56vw;
+  max-width: 680px;
+  max-height: 680px;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.45;
+  pointer-events: none;
+  z-index: 0;
+  animation: auroraDrift 11s ease-in-out infinite;
+}
+
+.entrance-aurora--left {
+  top: -14%;
+  left: -12%;
+  background: radial-gradient(circle, rgba(14, 165, 233, 0.6), transparent 70%);
+}
+
+.entrance-aurora--right {
+  bottom: -18%;
+  right: -12%;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.55), transparent 70%);
+  animation-delay: -5s;
+}
+
+.entrance-hills {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  width: 100%;
+  height: 22vh;
+  min-height: 110px;
+  max-height: 220px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.entrance-topbar {
+  position: absolute;
+  top: 1.25rem;
+  right: 1.25rem;
+  z-index: 5;
+  display: flex;
+  gap: 0.75rem;
+}
+
+.sound-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.05rem;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(15, 23, 42, 0.62);
+  color: #f8fafc;
+  font-weight: 700;
+  font-size: 0.92rem;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.35);
+  transition: transform 0.16s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.sound-toggle-btn:hover {
+  transform: translateY(-2px);
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(253, 224, 71, 0.75);
+}
+
+.sound-toggle-btn:active {
+  transform: translateY(1px);
+}
+
+.sound-toggle-btn[aria-pressed='false'] {
+  opacity: 0.8;
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.floating-pieces-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.floating-piece {
+  position: absolute;
+  width: var(--piece-size, 84px);
+  height: var(--piece-size, 84px);
+  opacity: 0.92;
+  filter: drop-shadow(0 12px 22px rgba(15, 23, 42, 0.45));
+  animation: floatBob var(--float-dur, 5.5s) ease-in-out infinite;
+  animation-delay: var(--float-delay, 0s);
+}
+
+.floating-piece--1 {
+  top: 12%;
+  left: 8%;
+  --piece-rot: -14deg;
+  --piece-size: 92px;
+  --float-dur: 5.2s;
+}
+
+.floating-piece--2 {
+  top: 16%;
+  right: 10%;
+  --piece-rot: 16deg;
+  --piece-size: 86px;
+  --float-dur: 6.1s;
+  --float-delay: -1.3s;
+}
+
+.floating-piece--3 {
+  bottom: 18%;
+  left: 11%;
+  --piece-rot: 12deg;
+  --piece-size: 78px;
+  --float-dur: 5.8s;
+  --float-delay: -2.4s;
+}
+
+.floating-piece--4 {
+  bottom: 20%;
+  right: 9%;
+  --piece-rot: -18deg;
+  --piece-size: 96px;
+  --float-dur: 6.5s;
+  --float-delay: -0.9s;
+}
+
+.floating-piece--5 {
+  top: 46%;
+  left: 4%;
+  --piece-rot: 22deg;
+  --piece-size: 64px;
+  --float-dur: 4.9s;
+  --float-delay: -3.1s;
+}
+
+.floating-piece--6 {
+  top: 48%;
+  right: 5%;
+  --piece-rot: -12deg;
+  --piece-size: 68px;
+  --float-dur: 5.4s;
+  --float-delay: -1.8s;
+}
+
+.entrance-hero {
+  position: relative;
+  z-index: 4;
+  max-width: 680px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: entrancePop 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.entrance-logo-wrap {
+  width: clamp(160px, 26vw, 230px);
+  margin-bottom: 0.4rem;
+  filter: drop-shadow(0 14px 28px rgba(15, 23, 42, 0.5));
+}
+
+.entrance-logo-img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.entrance-title {
+  font-family: var(--font-display);
+  font-size: clamp(3rem, 8.2vw, 5.4rem);
+  line-height: 1.02;
+  margin: 0;
+  letter-spacing: 0.02em;
+  background: linear-gradient(180deg, #fef9c3 0%, #fde047 45%, #f97316 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 0 #1e1b4b) drop-shadow(0 14px 24px rgba(15, 23, 42, 0.55));
+}
+
+.entrance-tagline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.85rem 0 2.15rem;
+  padding: 0.5rem 1.45rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.58);
+  border: 2px solid rgba(125, 211, 252, 0.5);
+  color: #e0f2fe;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1rem, 2.5vw, 1.35rem);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.35);
+}
+
+.arena-cta-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  min-width: min(320px, 84vw);
+  padding: 1.15rem 2.6rem;
+  border: 3px solid #fef08a;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 58%, #ea580c 100%);
+  color: #1e1b4b;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.25rem, 3.2vw, 1.65rem);
+  letter-spacing: 0.05em;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+  animation: pulseAura 2.6s ease-in-out infinite;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.arena-cta-btn::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: sheenSweep 3.4s ease-in-out infinite;
+}
+
+.arena-cta-btn:hover {
+  transform: translateY(-3px) scale(1.03);
+  filter: brightness(1.06);
+}
+
+.arena-cta-btn:active {
+  transform: translateY(4px) scale(0.98);
+  box-shadow:
+    0 4px 0 #b45309,
+    0 10px 20px rgba(245, 158, 11, 0.4);
+}

@@ -1,0 +1,54 @@
+@media (max-width: 768px) {
+  .floating-piece--5,
+  .floating-piece--6 {
+    display: none;
+  }
+
+  .floating-piece--1,
+  .floating-piece--2,
+  .floating-piece--3,
+  .floating-piece--4 {
+    --piece-size: 62px;
+    opacity: 0.72;
+  }
+
+  .floating-piece--1 {
+    top: 9%;
+    left: 4%;
+  }
+
+  .floating-piece--2 {
+    top: 12%;
+    right: 4%;
+  }
+
+  .floating-piece--3 {
+    bottom: 13%;
+    left: 4%;
+  }
+
+  .floating-piece--4 {
+    bottom: 14%;
+    right: 4%;
+  }
+
+  .entrance-topbar {
+    top: 0.85rem;
+    right: 0.85rem;
+  }
+}
+
+@media (max-height: 620px) {
+  .entrance-screen {
+    padding: 1rem 1.25rem 2rem;
+  }
+
+  .entrance-logo-wrap {
+    width: 132px;
+    margin-bottom: 0.25rem;
+  }
+
+  .entrance-tagline {
+    margin: 0.55rem 0 1.25rem;
+  }
+}
