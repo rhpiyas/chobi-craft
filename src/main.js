@@ -11,6 +11,7 @@ import { renderCameraPermissionScreen } from './screens/cameraPermission.js';
 import { renderLevelMapScreen } from './screens/levelMap.js';
 import { openLevelSelectionModal } from './screens/levelSelection.js';
 import { renderGameArenaScreen } from './screens/gameArena.js';
+import { recordLevelCompletion } from './game/progression.js';
 import { AudioManager } from './services/audioManager.js';
 import { loadSaveData, resetSaveData, saveGameData } from './services/storageManager.js';
 import { HandTrackerController } from './tracking/handTracker.js';
@@ -129,8 +130,16 @@ export function createAppController(root) {
           saveData.tutorialCompleted = true;
           saveGameData(saveData);
         },
+        onLevelComplete(result) {
+          const summary = recordLevelCompletion(saveData, result);
+          window.__CHOBI_LAST_COMPLETION__ = { ...result, ...summary };
+        },
         onBackToMap() {
-          showLevelMap();
+          const unlockedId = window.__CHOBI_LAST_COMPLETION__?.newlyUnlocked
+            ? window.__CHOBI_LAST_COMPLETION__.nextLevelId
+            : null;
+          delete window.__CHOBI_LAST_COMPLETION__;
+          showLevelMap(unlockedId);
         },
       })
     );
