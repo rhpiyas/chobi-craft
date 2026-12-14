@@ -64,8 +64,9 @@
 1. **Aim Cursor:** Move your index finger (Landmark 8) in front of the camera. Coordinates are mirrored horizontally and smoothed so the cursor tracks naturally.
 2. **Grab Piece:** Pinch your thumb tip (Landmark 4) and index fingertip (Landmark 8) together over an unlocked puzzle piece.
 3. **Drag & Smart Snap:** Keep pinching to carry the glowing elevated piece over the assembly board, then separate your fingers near its target slot to snap and lock it permanently.
-4. **Tracking Loss Safety:** If your hand leaves the frame, any held piece returns safely to the tray and gameplay pauses cleanly until your hand returns.
-5. **Accessibility Fallback:** Mouse / touch drag-and-drop works seamlessly whenever a webcam is unavailable.
+4. **Tracking loss** — Keep pinching if tracking briefly drops. The piece stays in place for up to 900 ms. If tracking stays lost, the piece returns to the tray and the timer pauses. Show your hand again to resume.
+5. **Mouse or touch** — Select **Use Mouse / Touch** on the tracking pause screen to resume the timer and drag pieces manually. This choice carries over to the next level.
+6. **Camera disconnected** — Reconnect your webcam and select **Retry Camera** to continue the same puzzle. Pieces you already placed stay locked.
 
 ---
 
