@@ -129,10 +129,11 @@ export class HandTrackerController {
     this.resetGestureState();
 
     const shouldAbort = () => activeSession !== this.sessionId;
+    const camera = this.#startCameraWithHardwareRetry(videoElement, shouldAbort);
 
     try {
       const [stream] = await Promise.all([
-        this.#startCameraWithHardwareRetry(videoElement, shouldAbort),
+        camera,
         this.initializeModel(),
       ]);
 
@@ -146,10 +147,12 @@ export class HandTrackerController {
       this.resetGestureState();
       return { ok: true, mode: 'camera' };
     } catch (error) {
+      // Model loading may reject before or after camera permission resolves.
+      camera.then((stream) => stopMediaStream(stream, videoElement), () => {});
       if (error?.code === 'cancelled' || shouldAbort()) {
         return { ok: false, cancelled: true };
       }
-      this.#stopStreamOnly();
+      this.stopCamera();
       this.mode = 'error';
       throw classifyCameraError(error);
     }
@@ -223,6 +226,8 @@ export class HandTrackerController {
       return;
     }
     this.isRunning = true;
+    this.failedFrames = 0;
+    this.lastFrameAt = performance.now();
     const tick = () => {
       if (!this.isRunning) {
         return;
@@ -272,6 +277,13 @@ export class HandTrackerController {
     this.mode = 'uninitialized';
   }
 
+  #reportFailure(message) {
+    this.stopTrackingLoop();
+    this.stopCamera();
+    this.mode = 'error';
+    this.emit({ hasHand: false, trackingState: 'lost', error: { title: 'Tracking interrupted', message } });
+  }
+
   #processCurrentVideoFrame() {
     const nowMs = performance.now();
 
@@ -283,6 +295,21 @@ export class HandTrackerController {
         sim?.handedness || 'Right'
       );
       this.emit(frame);
+      return;
+    }
+
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.lastFrameAt = nowMs;
+      return;
+    }
+    if (this.mode === 'camera' && !isStreamLive(this.stream)) {
+      this.#reportFailure('Camera frames stopped. Reconnect the camera and retry.');
+      return;
+    }
+
+    if (this.mode === 'camera' && nowMs - this.lastFrameAt > 5000 &&
+        (this.videoElement?.readyState < 2 || this.videoElement?.currentTime === this.lastVideoTime)) {
+      this.#reportFailure('Camera frames stopped. Reconnect the camera and retry.');
       return;
     }
 
@@ -301,21 +328,34 @@ export class HandTrackerController {
       return;
     }
 
+    this.lastFrameAt = nowMs;
     this.isDetecting = true;
+    let result;
     try {
       this.lastVideoTime = currentTime;
       const timestampMs = Math.max(Math.floor(nowMs), this.lastDetectTimestampMs + 1);
       this.lastDetectTimestampMs = timestampMs;
 
-      const result = this.handLandmarker.detectForVideo(this.videoElement, timestampMs);
-      const landmarks = result?.landmarks?.[0] || null;
-      const handedness = result?.handednesses?.[0]?.[0]?.categoryName || 'Right';
-      const frame = this.detector.processFrame(landmarks, nowMs, handedness);
-      this.emit(frame);
+      result = this.handLandmarker.detectForVideo(this.videoElement, timestampMs);
+      this.failedFrames = 0;
     } catch {
-      // Skip transient frame errors without crashing loop.
+      if (++this.failedFrames >= 10) {
+        try {
+          this.handLandmarker?.close?.();
+        } catch {
+          // A broken delegate may already be closed.
+        }
+        this.handLandmarker = null;
+        this.modelInitPromise = null;
+        this.#reportFailure('Hand detection stopped. Retry to reload tracking.');
+      }
+      return;
     } finally {
       this.isDetecting = false;
     }
+    const landmarks = result?.landmarks?.[0] || null;
+    const handedness = result?.handednesses?.[0]?.[0]?.categoryName || 'Right';
+    const frame = this.detector.processFrame(landmarks, nowMs, handedness);
+    this.emit(frame);
   }
 }
