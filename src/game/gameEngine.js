@@ -1,3 +1,5 @@
+import { isWithinSnapThreshold } from './collision.js';
+
 /**
  * Maps normalized camera coordinates [0..1] to playfield pixels with a comfortable
  * ergonomic margin so players can easily reach screen corners without leaving webcam view.
@@ -88,7 +90,11 @@ export class GestureGameplayBridge {
           this.audioManager?.playGrab?.();
         }
       } else if (frame.isPinching && this.holdingByGesture && this.engine.activePieceId) {
-        this.engine.dragTo(pt.x, pt.y);
+        // Opening the fingers moves the index tip. Preserve an already valid drop.
+        const held = this.engine.getPieceById(this.engine.activePieceId);
+        if (!frame.opening || !isWithinSnapThreshold(held)) {
+          this.engine.dragTo(pt.x, pt.y);
+        }
       } else if (frame.justReleased && this.holdingByGesture && this.engine.activePieceId) {
         this.holdingByGesture = false;
         const result = this.engine.releaseActive();
