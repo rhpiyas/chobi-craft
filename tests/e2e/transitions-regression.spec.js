@@ -372,3 +372,58 @@ test('Arena handles camera permission denied with Retry recovery and hand tracki
 
   expect(errors).toEqual([]);
 });
+
+test('lost-hand fallback resumes time and carries mouse controls into Next Level', async ({ page }) => {
+  await enterMapWithCamera(page);
+  await page.locator('.map-node[data-level-id="easy-01"]').click();
+  await page.getByRole('button', { name: 'PLAY' }).click();
+  await page.getByRole('button', { name: 'START PUZZLE' }).click();
+  await expect(page.locator('#arena-countdown-overlay')).toBeHidden();
+  await solveCurrentLevelViaGestures(page, { pieceLimit: 1 });
+  const elapsed = () => page.evaluate(() => window.__CHOBI_ARENA__.getElapsedMs());
+  await page.evaluate(() => {
+    const tracker = window.__CHOBI_APP__.handTracker;
+    tracker.stopTrackingLoop();
+    tracker.emit(tracker.detector.processFrame(null, performance.now() + 1200));
+  });
+  await expect(page.locator('#arena-tracking-lost-overlay')).toBeVisible();
+  const paused = await elapsed();
+  await page.locator('#tracking-resume-fallback-btn').click();
+  await expect.poll(elapsed).toBeGreaterThan(paused + 200);
+  const box = await page.locator('#puzzle-canvas').boundingBox();
+  const pieces = await page.evaluate(() =>
+    window.__CHOBI_ARENA__.getEngine().pieces.filter((piece) => !piece.locked)
+  );
+  for (const p of pieces) {
+    await page.mouse.move(box.x + p.x + p.width / 2, box.y + p.y + p.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + p.targetX + p.width / 2, box.y + p.targetY + p.height / 2);
+    await page.mouse.up();
+  }
+  await page.getByRole('button', { name: 'NEXT LEVEL' }).click();
+  await expect(page.locator('#arena-tracking-badge')).toHaveText('Mouse / Touch Ready');
+  expect(await page.evaluate(() => window.__CHOBI_APP__.handTracker.stream)).toBeNull();
+});
+
+test('artwork retry and webcam reconnection keep the round playable', async ({ page }) => {
+  await enterMapWithCamera(page);
+  await page.locator('.map-node[data-level-id="easy-01"]').click();
+  const image = '**/puzzles/easy/level-01.webp';
+  await page.route(image, (route) => route.abort());
+  await page.getByRole('button', { name: 'PLAY' }).click();
+  await expect(page.getByRole('button', { name: 'RETRY PUZZLE' })).toBeVisible();
+  await page.unroute(image);
+  await page.getByRole('button', { name: 'RETRY PUZZLE' }).click();
+  await page.getByRole('button', { name: 'START PUZZLE' }).click();
+  await expect(page.locator('#arena-countdown-overlay')).toBeHidden();
+  await solveCurrentLevelViaGestures(page, { pieceLimit: 1 });
+  await page.evaluate(() => window.__CHOBI_APP__.handTracker.stream.getVideoTracks()[0].stop());
+  await expect(page.locator('#arena-camera-error-overlay')).toBeVisible();
+  const elapsed = () => page.evaluate(() => window.__CHOBI_ARENA__.getElapsedMs());
+  const paused = await elapsed();
+  await page.getByRole('button', { name: 'RETRY CAMERA' }).click();
+  await assertCameraAndTrackingLive(page);
+  await expect(page.locator('#arena-countdown-overlay')).toBeHidden();
+  await expect(page.locator('#arena-progress-value')).toHaveText('1 / 4');
+  await expect.poll(elapsed).toBeGreaterThan(paused + 200);
+});
