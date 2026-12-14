@@ -65,10 +65,15 @@ describe('GestureDetector', () => {
 
     state = detector.processFrame(null, 1200);
     expect(state.trackingState).toBe('grace');
+    expect(state.justReleased).toBe(false);
+    expect(state.isPinching).toBe(true);
+    state = detector.processFrame(createLandmarks({ pinchDistance: 0.05 }), 1300, 'Left');
+    expect(state.justPinched).toBe(false);
+    expect(state.isPinching).toBe(true);
+
+    state = detector.processFrame(null, 1900);
     expect(state.justReleased).toBe(true);
     expect(state.isPinching).toBe(false);
-
-    state = detector.processFrame(null, 1700);
     expect(state.trackingState).toBe('lost');
   });
 });
