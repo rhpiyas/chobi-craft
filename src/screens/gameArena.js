@@ -658,6 +658,8 @@ export function renderGameArenaScreen(
     pauseBtn.textContent = 'Pause';
     cancelDrag();
     handTracker.resetGestureState();
+    gestureBridge.reset();
+    if (activeInputMode === 'camera') trackingBadge.textContent = 'Hand Tracking Active';
     timer.reset();
     engine.reset();
     updateHud();
