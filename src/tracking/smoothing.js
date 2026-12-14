@@ -6,13 +6,15 @@ export class CursorSmoother {
     this.alpha = alpha;
     this.maxJumpDistance = maxJumpDistance;
     this.current = null;
+    this.pendingJump = null;
   }
 
   reset() {
     this.current = null;
+    this.pendingJump = null;
   }
 
-  update(targetX, targetY) {
+  update(targetX, targetY, adaptive = false) {
     const clampedX = Math.max(0, Math.min(1, targetX));
     const clampedY = Math.max(0, Math.min(1, targetY));
 
@@ -25,9 +27,17 @@ export class CursorSmoother {
     const dy = clampedY - this.current.y;
     const distance = Math.hypot(dx, dy);
 
-    // Suppress wild single-frame landmark spikes by dampening extreme jumps.
-    const effectiveAlpha =
-      distance > this.maxJumpDistance ? Math.min(0.18, this.alpha * 0.5) : this.alpha;
+    // A single implausible jump is usually noise. Follow a confirmed jump promptly.
+    if (adaptive && distance > this.maxJumpDistance &&
+        (!this.pendingJump || distance2D(this.pendingJump, { x: clampedX, y: clampedY }) > 0.22)) {
+      this.pendingJump = { x: clampedX, y: clampedY };
+      return { ...this.current };
+    }
+    this.pendingJump = null;
+    // Dampen small tremors without adding the same lag to deliberate motion.
+    const effectiveAlpha = adaptive
+      ? Math.min(0.86, this.alpha + Math.max(0, distance - 0.008) * 5)
+      : this.alpha;
 
     this.current = {
       x: this.current.x + dx * effectiveAlpha,
