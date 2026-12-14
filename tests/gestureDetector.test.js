@@ -87,3 +87,40 @@ describe('classifyCameraError', () => {
     expect(classifyCameraError({ code: 'model-load-failed' }).code).toBe('model-load-failed');
   });
 });
+
+describe('Hand control under noisy tracking', () => {
+  it('rejects an isolated spike but follows two consistent large movements', () => {
+    const detector = new GestureDetector();
+    const left = createLandmarks({ indexX: 0.8 });
+    const right = createLandmarks({ indexX: 0.2 });
+    detector.processFrame(left, 0);
+    expect(detector.processFrame(right, 33).cursor.x).toBeCloseTo(0.2);
+    expect(detector.processFrame(left, 66).cursor.x).toBeCloseTo(0.2);
+    detector.processFrame(right, 99);
+    expect(detector.processFrame(right, 132).cursor.x).toBeGreaterThan(0.7);
+  });
+
+  it('keeps a grip through two noisy frames and reacquires without stale cursor lag', () => {
+    const detector = new GestureDetector();
+    const grip = createLandmarks({ pinchDistance: 0.08 });
+    const open = createLandmarks({ pinchDistance: 0.2 });
+    detector.processFrame(grip, 0);
+    expect(detector.processFrame(grip, 33).justPinched).toBe(true);
+    detector.processFrame(open, 66);
+    expect(detector.processFrame(open, 99).isPinching).toBe(true);
+    expect(detector.processFrame(null, 132).trackingState).toBe('grace');
+    const recovered = detector.processFrame(createLandmarks({ indexX: 0.8, pinchDistance: 0.08 }), 350);
+    expect(recovered.cursor.x).toBeCloseTo(0.2);
+    expect(recovered.isPinching).toBe(true);
+    detector.processFrame(open, 380);
+    detector.processFrame(open, 410);
+    expect(detector.processFrame(open, 440).justReleased).toBe(true);
+  });
+
+  it('discards invalid landmarks without corrupting the next valid position', () => {
+    const detector = new GestureDetector();
+    detector.processFrame(createLandmarks(), 0);
+    expect(detector.processFrame(createLandmarks({ indexX: NaN }), 33).trackingState).toBe('grace');
+    expect(detector.processFrame(createLandmarks(), 66).cursor.x).toBeCloseTo(0.7);
+  });
+});

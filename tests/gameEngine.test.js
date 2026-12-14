@@ -125,3 +125,28 @@ describe('GestureGameplayBridge', () => {
     expect(bridge.trackingPaused).toBe(false);
   });
 });
+
+it('keeps a valid placement if the fingertip moves away while opening', () => {
+  const engine = new PuzzleEngine({
+    level: LEVELS[0],
+    image: { width: 960, height: 720 },
+    playfieldWidth: 960,
+    playfieldHeight: 620,
+  });
+  const onOutcome = vi.fn();
+  const bridge = new GestureGameplayBridge({ engine, onOutcome });
+  const p = engine.pieces[0];
+  const point = (x, y) => ({
+    x: 0.08 + 0.84 * (x + p.width / 2) / 960,
+    y: 0.08 + 0.84 * (y + p.height / 2) / 620,
+  });
+  const start = point(p.x, p.y);
+  const frame = { hasHand: true, isPinching: true, cursor: start };
+  bridge.handleFrame({ ...frame, justPinched: true }, {});
+  bridge.handleFrame({ ...frame, cursor: point(p.targetX, p.targetY) }, {});
+  bridge.handleFrame({ ...frame, opening: true }, {});
+  expect(p.locked).toBe(false);
+  bridge.handleFrame({ ...frame, isPinching: false, justReleased: true }, {});
+  expect(p.locked).toBe(true);
+  expect(onOutcome).toHaveBeenCalledOnce();
+});
