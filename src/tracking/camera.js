@@ -110,11 +110,14 @@ export async function startCameraStream(videoElement, options = {}) {
     audio: false,
   });
 
-  const stream = await withTimeout(
-    streamPromise,
-    timeoutMs,
-    'Timed out waiting for camera access.'
-  );
+  let stream;
+  try {
+    stream = await withTimeout(streamPromise, timeoutMs, 'Timed out waiting for camera access.');
+  } catch (err) {
+    // The browser may still grant permission after the timeout.
+    streamPromise.then((lateStream) => stopMediaStream(lateStream), () => {});
+    throw err;
+  }
 
   if (shouldAbort() || !videoElement) {
     stopMediaStream(stream);
@@ -215,7 +218,7 @@ export function stopMediaStream(stream, videoElement = null) {
       }
     }
   }
-  if (videoElement && videoElement.srcObject) {
+  if (videoElement && videoElement.srcObject === stream) {
     videoElement.srcObject = null;
   }
 }
