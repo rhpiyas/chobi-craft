@@ -264,6 +264,12 @@ describe('App screen transition & camera cleanup lifecycle ordering', () => {
     const render = raf.mock.calls.find(([fn]) => fn.name === 'renderLoop')[0];
     render(performance.now() + 500);
     expect(arena.getElapsedMs() - before).toBeGreaterThanOrEqual(500);
+
+    app.handTracker.emit({ hasHand: false, trackingState: 'lost' });
+    expect(root.querySelector('#arena-tracking-lost-overlay').hidden).toBe(false);
+    root.querySelector('#arena-restart-btn').click();
+    expect(root.querySelector('#arena-tracking-lost-overlay').hidden).toBe(true);
+    expect(root.querySelector('#arena-tracking-badge').textContent).toBe('Hand Tracking Active');
     app.destroy();
   });
 
