@@ -45,15 +45,15 @@ export const MAX_TOTAL_STARS = 90;
 export const MEDIAPIPE_CONFIG = {
   wasmBasePath: 'assets/models/wasm',
   modelAssetPath: 'assets/models/hand_landmarker.task',
-  minHandDetectionConfidence: 0.55,
-  minHandPresenceConfidence: 0.55,
-  minTrackingConfidence: 0.55,
+  minHandDetectionConfidence: 0.48,
+  minHandPresenceConfidence: 0.48,
+  minTrackingConfidence: 0.5,
   numHands: 1,
 };
 
 export const GESTURE_CONFIG = {
-  pinchEngageRatio: 0.34,
-  pinchReleaseRatio: 0.48,
+  pinchEngageRatio: 0.37,
+  pinchReleaseRatio: 0.56,
   cursorSmoothAlpha: 0.36,
   snapDistanceRatio: 0.28,
   trackingLossGraceMs: 900,
