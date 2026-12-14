@@ -1,3 +1,4 @@
+import { mountPlayerGuide } from './playerGuide.js';
 import { GAME_TAGLINE, GAME_TITLE } from '../data/gameConfig.js';
 import { assetUrl } from '../utils/assetUrl.js';
 
@@ -184,6 +185,7 @@ export function renderEntranceScreen(root, { audioManager, onEnterArena, onSound
     </main>
   `;
 
+  const removeGuide = mountPlayerGuide(root.querySelector('.entrance-screen'), audioManager);
   const canvas = root.querySelector('.entrance-particles');
   const stopParticles = canvas ? startSparkleParticles(canvas) : () => {};
 
@@ -219,6 +221,7 @@ export function renderEntranceScreen(root, { audioManager, onEnterArena, onSound
   arenaBtn?.addEventListener('click', handleArenaClick);
 
   return () => {
+    removeGuide();
     stopParticles();
     soundBtn?.removeEventListener('click', handleSoundToggle);
     arenaBtn?.removeEventListener('mouseenter', handleArenaHover);
