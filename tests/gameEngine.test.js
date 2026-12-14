@@ -44,6 +44,10 @@ describe('GestureGameplayBridge', () => {
     );
     expect(engine.activePieceId).toBe(firstPiece.id);
 
+    bridge.handleFrame({ hasHand: false, trackingState: 'grace' }, {});
+    expect(engine.activePieceId).toBe(firstPiece.id);
+    expect(onTrackingStateChange).not.toHaveBeenCalled();
+
     // Tracking loss safely returns held piece and triggers tracking pause
     bridge.handleFrame(
       { hasHand: false, trackingState: 'lost', isPinching: false },

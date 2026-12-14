@@ -79,6 +79,8 @@ export class GestureGameplayBridge {
         return;
       }
 
+      // A pointer already dragging a piece owns it until release.
+      if (this.engine.activePieceId && !this.holdingByGesture) return;
       if (frame.justPinched) {
         const grabbed = this.engine.grabAt(pt.x, pt.y);
         if (grabbed) {
@@ -100,7 +102,9 @@ export class GestureGameplayBridge {
       return;
     }
 
-    // Hand lost or stabilizing: safely cancel only gesture-held pieces back to tray!
+    // Keep the held piece stationary while the detector waits for reacquisition.
+    if (frame.trackingState === 'grace') return;
+    // Confirmed loss returns only gesture-held pieces to the tray.
     this.cursor.visible = false;
     this.cursor.isPinching = false;
     if (this.holdingByGesture && this.engine.activePieceId) {
@@ -114,9 +118,7 @@ export class GestureGameplayBridge {
     }
     this.holdingByGesture = false;
 
-    if (frame.trackingState === 'grace') {
-      this.onTrackingStateChange?.({ paused: false, state: 'grace', frame });
-    } else if (
+    if (
       frame.trackingState === 'lost' &&
       this.hasSeenHandOnce &&
       !isCountingDown &&

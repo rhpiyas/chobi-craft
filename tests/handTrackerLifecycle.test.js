@@ -19,7 +19,7 @@ vi.mock('@mediapipe/tasks-vision', () => ({
 }));
 
 import { HandTrackerController } from '../src/tracking/handTracker.js';
-import { waitForVideoReady } from '../src/tracking/camera.js';
+import { startCameraStream, waitForVideoReady } from '../src/tracking/camera.js';
 
 function createFakeStream() {
   const track = {
@@ -88,6 +88,38 @@ describe('HandTrackerController & camera transition lifecycle', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.useRealTimers();
+  });
+
+  it('releases a camera granted after timeout', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const stream = createFakeStream();
+    let grant;
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: () => new Promise((resolve) => { grant = resolve; }) },
+    });
+    const request = startCameraStream(createFakeVideoElement(), { timeoutMs: 20 });
+    const timeout = expect(request).rejects.toThrow(/Timed out/);
+    await vi.advanceTimersByTimeAsync(21);
+    await timeout;
+    grant(stream);
+    await Promise.resolve();
+    expect(stream.track.stop).toHaveBeenCalledOnce();
+  });
+
+  it('reports disconnection once and shuts down the loop', async () => {
+    const stream = createFakeStream();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true, value: { getUserMedia: async () => stream },
+    });
+    const tracker = new HandTrackerController();
+    await tracker.ensureCameraActive(createFakeVideoElement());
+    stream.track.readyState = 'ended';
+    tracker.startTrackingLoop();
+    window.requestAnimationFrame.mock.calls.at(-1)[0]();
+    expect(tracker.lastFrame.error.message).toMatch(/Reconnect/);
+    expect(tracker.isRunning).toBe(false);
+    expect(tracker.stream).toBeNull();
   });
 
   it('reuses initialized MediaPipe model across camera stop and restart cycles and deduplicates concurrent loads', async () => {

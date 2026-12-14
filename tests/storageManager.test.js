@@ -54,3 +54,18 @@ describe('storageManager', () => {
     expect(loadSaveData().levels['easy-01'].bestScore).toBe(0);
   });
 });
+
+it('keeps playing when even reading the storage property is blocked', () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    get() { throw new Error('Storage access denied'); },
+  });
+  try {
+    expect(loadSaveData()).toEqual(createDefaultSaveData());
+    expect(() => resetSaveData()).not.toThrow();
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+    else delete globalThis.localStorage;
+  }
+});

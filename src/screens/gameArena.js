@@ -20,6 +20,7 @@ export function renderGameArenaScreen(
     handTracker,
     audioManager,
     onTutorialComplete,
+    onSoundChange,
     onUseFallback,
     onBackToMap,
     onLevelComplete,
@@ -211,6 +212,9 @@ export function renderGameArenaScreen(
   let unsubscribeTracker = null;
   let isCountingDown = true;
   let isPaused = false;
+  let activePointerId = null;
+  let interrupted = false;
+  let tutorialPending = showTutorial;
   let isTrackingLostPaused = false;
   let isCompleted = false;
   const timer = new PuzzleTimer();
@@ -297,7 +301,7 @@ export function renderGameArenaScreen(
     if (disposed) {
       return;
     }
-    const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+    const dt = Math.max(0, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
 
     if (engine) {
@@ -305,7 +309,7 @@ export function renderGameArenaScreen(
         timer.tick(dt);
         updateHud();
       }
-      engine.stepAnimations(dt);
+      engine.stepAnimations(Math.min(dt, 0.1));
       const ctx = puzzleCanvas.getContext('2d');
       const activeCursor =
         gestureBridge?.cursor?.visible && activeInputMode !== 'fallback'
@@ -360,6 +364,9 @@ export function renderGameArenaScreen(
     if (disposed || res?.cancelled) {
       return false;
     }
+    if (!res?.ok) {
+      throw new Error('Camera unavailable. Retry or use Mouse / Touch.');
+    }
     handTracker.startTrackingLoop();
     trackingBadge.textContent = 'Hand Tracking Active';
     gestureLabel.textContent = 'Show Hand';
@@ -386,7 +393,12 @@ export function renderGameArenaScreen(
       rafId = window.requestAnimationFrame(renderLoop);
     }
 
-    if (showTutorial) {
+    isTrackingLostPaused = false;
+    countdownOverlay.hidden = true;
+    if (interrupted) {
+      interrupted = false;
+      if (!isPaused) timer.resume();
+    } else if (tutorialPending) {
       isCountingDown = true;
       countdownOverlay.hidden = true;
       tutorialOverlay.hidden = false;
@@ -405,9 +417,14 @@ export function renderGameArenaScreen(
     let puzzleImg = null;
     try {
       puzzleImg = await loadPuzzleImage(level.imagePath);
-    } catch (error) {
+    } catch {
       if (!disposed && currentAttempt === initAttempt) {
-        showToast(error?.message || 'Failed to load puzzle artwork.', 'warn');
+        countdownOverlay.hidden = true;
+        cameraErrTitle.textContent = 'Puzzle unavailable';
+        cameraErrMsg.textContent = 'Could not load the puzzle image. Please retry.';
+        cameraRetryBtn.textContent = 'RETRY PUZZLE';
+        cameraFallbackBtn.hidden = true;
+        cameraErrorOverlay.hidden = false;
       }
       return;
     }
@@ -450,6 +467,18 @@ export function renderGameArenaScreen(
     unsubscribeTracker?.();
     unsubscribeTracker = handTracker.subscribe((frame) => {
       if (disposed) {
+        return;
+      }
+      if (frame.error && !isCompleted) {
+        window.clearTimeout(countdownTimer);
+        interrupted = !isCountingDown;
+        timer.pause();
+        cancelDrag();
+        gestureBridge.reset();
+        isTrackingLostPaused = true;
+        trackingLostOverlay.hidden = true;
+        tutorialOverlay.hidden = true;
+        showArenaCameraError(frame.error);
         return;
       }
       drawHandSkeletonOverlay(camOverlay, frame);
@@ -498,7 +527,7 @@ export function renderGameArenaScreen(
   }
 
   const handlePointerDown = (e) => {
-    if (!engine || isCountingDown || isPaused || isTrackingLostPaused || isCompleted) {
+    if (!engine || engine.activePieceId || isCountingDown || isPaused || isTrackingLostPaused || isCompleted) {
       return;
     }
     const { x, y } = toCanvasCoords(e.clientX, e.clientY);
@@ -506,12 +535,13 @@ export function renderGameArenaScreen(
     const grabbed = engine.grabAt(x, y);
     if (grabbed) {
       audioManager.playGrab();
+      activePointerId = e.pointerId;
       puzzleCanvas.setPointerCapture?.(e.pointerId);
     }
   };
 
   const handlePointerMove = (e) => {
-    if (!engine) {
+    if (!engine || (engine.activePieceId && activePointerId !== e.pointerId)) {
       return;
     }
     const { x, y } = toCanvasCoords(e.clientX, e.clientY);
@@ -528,7 +558,27 @@ export function renderGameArenaScreen(
     }
   };
 
+  function cancelDrag() {
+    activePointerId = null;
+    pointerState.isPinching = false;
+    if (engine?.activePieceId) {
+      const piece = engine.getPieceById(engine.activePieceId);
+      engine.activePieceId = null;
+      if (piece && !piece.locked) {
+        piece.onBoard = false;
+        piece.x = piece.homeX;
+        piece.y = piece.homeY;
+      }
+    }
+  }
+
   const handlePointerUp = (e) => {
+    if (activePointerId !== e.pointerId) return;
+    if (e.type === 'pointercancel' || isPaused || isTrackingLostPaused) {
+      cancelDrag();
+      return;
+    }
+    activePointerId = null;
     pointerState.isPinching = false;
     if (!engine || isCountingDown || isPaused || isTrackingLostPaused || isCompleted) {
       return;
@@ -543,6 +593,10 @@ export function renderGameArenaScreen(
       ? new ResizeObserver(() => syncCanvasDimensions())
       : null;
   resizeObserver?.observe(boardArea);
+  function resetFrameClock() {
+    lastFrameTime = performance.now();
+  }
+  document.addEventListener('visibilitychange', resetFrameClock);
   window.addEventListener('resize', syncCanvasDimensions);
 
   puzzleCanvas.addEventListener('pointerdown', handlePointerDown);
@@ -553,19 +607,26 @@ export function renderGameArenaScreen(
   tutorialStartBtn?.addEventListener('click', () => {
     audioManager.playButtonClick();
     tutorialOverlay.hidden = true;
+    tutorialPending = false;
     onTutorialComplete?.();
     startCountdown();
   });
 
-  trackingFallbackBtn?.addEventListener('click', () => {
+  function useFallback() {
     audioManager.playButtonClick();
     activeInputMode = 'fallback';
     isTrackingLostPaused = false;
     trackingLostOverlay.hidden = true;
     handTracker.enableFallbackMode();
+    onUseFallback?.();
     trackingBadge.textContent = 'Mouse / Touch Fallback';
     gestureLabel.textContent = 'Fallback Mode';
     lastFrameTime = performance.now();
+  }
+
+  trackingFallbackBtn?.addEventListener('click', () => {
+    useFallback();
+    if (!isPaused && !isCountingDown && !isCompleted) timer.resume();
   });
 
   const togglePause = (forcePause = null) => {
@@ -574,6 +635,7 @@ export function renderGameArenaScreen(
     }
     isPaused = forcePause !== null ? forcePause : !isPaused;
     if (isPaused) {
+      cancelDrag();
       timer.pause();
     } else if (!isTrackingLostPaused) {
       timer.resume();
@@ -594,7 +656,10 @@ export function renderGameArenaScreen(
     pauseOverlay.hidden = true;
     trackingLostOverlay.hidden = true;
     pauseBtn.textContent = 'Pause';
+    cancelDrag();
     handTracker.resetGestureState();
+    gestureBridge.reset();
+    if (activeInputMode === 'camera') trackingBadge.textContent = 'Hand Tracking Active';
     timer.reset();
     engine.reset();
     updateHud();
@@ -604,6 +669,13 @@ export function renderGameArenaScreen(
   cameraRetryBtn?.addEventListener('click', async () => {
     audioManager.playButtonClick();
     cameraErrorOverlay.hidden = true;
+    if (!engine) {
+      cameraRetryBtn.textContent = 'RETRY CAMERA';
+      cameraFallbackBtn.hidden = false;
+      countdownOverlay.hidden = false;
+      initArena();
+      return;
+    }
     countdownNumber.textContent = 'Connecting Camera...';
     countdownNumber.classList.add('countdown-number--prep');
     countdownOverlay.hidden = false;
@@ -622,12 +694,7 @@ export function renderGameArenaScreen(
   });
 
   cameraFallbackBtn?.addEventListener('click', () => {
-    audioManager.playButtonClick();
-    activeInputMode = 'fallback';
-    handTracker.enableFallbackMode();
-    onUseFallback?.();
-    trackingBadge.textContent = 'Mouse / Touch Fallback';
-    gestureLabel.textContent = 'Fallback Mode';
+    useFallback();
     finishArenaStartup();
   });
 
@@ -666,6 +733,7 @@ export function renderGameArenaScreen(
     audioManager.unlock();
     const next = !audioManager.isSoundActive();
     audioManager.setAllEnabled(next);
+    onSoundChange?.(next);
     soundBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
     soundBtn.textContent = next ? 'Sound On' : 'Sound Off';
   });
@@ -690,6 +758,7 @@ export function renderGameArenaScreen(
     }
     unsubscribeTracker?.();
     resizeObserver?.disconnect();
+    document.removeEventListener('visibilitychange', resetFrameClock);
     window.removeEventListener('resize', syncCanvasDimensions);
     puzzleCanvas.removeEventListener('pointerdown', handlePointerDown);
     puzzleCanvas.removeEventListener('pointermove', handlePointerMove);

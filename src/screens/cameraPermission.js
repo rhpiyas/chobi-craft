@@ -103,6 +103,10 @@ export function renderCameraPermissionScreen(
     if (disposed) {
       return;
     }
+    if (frame.error) {
+      showErrorState(frame.error);
+      return;
+    }
     drawHandSkeletonOverlay(overlayCanvas, frame);
     if (trackingPill) {
       trackingPill.textContent = frame.hasHand

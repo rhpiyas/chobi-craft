@@ -66,12 +66,9 @@ function sanitizeLevelProgress(rawLevels) {
  */
 export function loadSaveData() {
   const fallback = createDefaultSaveData();
-  if (typeof localStorage === 'undefined') {
-    return fallback;
-  }
 
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
     if (!raw) {
       return fallback;
     }
@@ -112,11 +109,8 @@ export function loadSaveData() {
 }
 
 export function saveGameData(data) {
-  if (typeof localStorage === 'undefined') {
-    return;
-  }
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch {
     // Ignore quota or private-browsing storage restrictions cleanly.
   }

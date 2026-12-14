@@ -115,15 +115,17 @@ export class GestureDetector {
 
     if (withinGrace) {
       this.trackingState = 'grace';
+      this.pendingPinchFrames = 0;
+      this.pendingReleaseFrames = 0;
       return {
         hasHand: false,
         trackingState: 'grace',
         handedness: null,
         cursor: { ...this.lastCursor },
         pinchRatio: 1,
-        isPinching: false,
+        isPinching: this.isPinching,
         justPinched: false,
-        justReleased: this.isPinching ? this.#clearPinch() : false,
+        justReleased: false,
         gestureLabel: 'Stabilizing...',
         landmarks: null,
       };

@@ -223,6 +223,56 @@ describe('App screen transition & camera cleanup lifecycle ordering', () => {
     delete window.__CHOBI_ARENA__;
   });
 
+  it('counts slow frames fully and keeps drag ownership across competing inputs', async () => {
+    const root = document.getElementById('app');
+    const app = createAppController(root);
+    clickButton(root, 'GO TO ARENA');
+    clickButton(root, 'ENABLE CAMERA');
+    await vi.advanceTimersByTimeAsync(2000);
+    root.querySelector('.map-node[data-level-id="easy-01"]').click();
+    clickButton(document, 'PLAY');
+    await vi.advanceTimersByTimeAsync(3500);
+
+    const arena = window.__CHOBI_ARENA__;
+    const engine = arena.getEngine();
+    const canvas = root.querySelector('#puzzle-canvas');
+    const p = engine.pieces[0];
+    const x = p.x + p.width / 2;
+    const y = p.y + p.height / 2;
+    const pointer = (type, id, clientX = x) => {
+      const event = new MouseEvent(type, { clientX, clientY: y });
+      Object.defineProperty(event, 'pointerId', { value: id });
+      canvas.dispatchEvent(event);
+    };
+    pointer('pointerdown', 1);
+    expect(engine.activePieceId).toBe(p.id);
+    const heldX = p.x;
+    pointer('pointerdown', 2);
+    pointer('pointermove', 2, x + 120);
+    pointer('pointerup', 2);
+    app.handTracker.emit({ hasHand: true, cursor: { x: 0.5, y: 0.5 }, justPinched: true });
+    app.handTracker.emit({ hasHand: true, cursor: { x: 0.5, y: 0.5 }, justReleased: true });
+    expect(engine.activePieceId).toBe(p.id);
+    expect(p.x).toBe(heldX);
+    pointer('pointercancel', 1);
+    expect(engine.activePieceId).toBeNull();
+    expect(p.locked).toBe(false);
+
+    const before = arena.getElapsedMs();
+    const raf = vi.spyOn(window, 'requestAnimationFrame');
+    await vi.advanceTimersByTimeAsync(20);
+    const render = raf.mock.calls.find(([fn]) => fn.name === 'renderLoop')[0];
+    render(performance.now() + 500);
+    expect(arena.getElapsedMs() - before).toBeGreaterThanOrEqual(500);
+
+    app.handTracker.emit({ hasHand: false, trackingState: 'lost' });
+    expect(root.querySelector('#arena-tracking-lost-overlay').hidden).toBe(false);
+    root.querySelector('#arena-restart-btn').click();
+    expect(root.querySelector('#arena-tracking-lost-overlay').hidden).toBe(true);
+    expect(root.querySelector('#arena-tracking-badge').textContent).toBe('Hand Tracking Active');
+    app.destroy();
+  });
+
   it('cleans up previous arena camera and tracking loop strictly BEFORE mounting next arena on Next Level and Replay', async () => {
     const root = document.getElementById('app');
     const app = createAppController(root);
