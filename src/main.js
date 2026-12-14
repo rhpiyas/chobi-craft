@@ -47,6 +47,12 @@ export function createAppController(root) {
     cleanupScreen = typeof nextCleanup === 'function' ? nextCleanup : null;
   }
 
+  function onSoundChange(enabled) {
+    saveData.settings.musicEnabled = enabled;
+    saveData.settings.sfxEnabled = enabled;
+    saveGameData(saveData);
+  }
+
   function showEntrance() {
     mountScreen(() => {
       handTracker.stopTrackingLoop();
@@ -54,11 +60,7 @@ export function createAppController(root) {
       audioManager.startMusic('entrance');
       return renderEntranceScreen(root, {
         audioManager,
-        onSoundChange(enabled) {
-          saveData.settings.musicEnabled = enabled;
-          saveData.settings.sfxEnabled = enabled;
-          saveGameData(saveData);
-        },
+        onSoundChange,
         onEnterArena() {
           showCameraPermission();
         },
@@ -142,6 +144,7 @@ export function createAppController(root) {
         showTutorial: needsTutorial,
         handTracker,
         audioManager,
+        onSoundChange,
         onTutorialComplete() {
           saveData.tutorialCompleted = true;
           saveGameData(saveData);
