@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const SCRATCH_DIR =
-  '/Users/rhpiyas/.gemini/antigravity/brain/a6c81d8e-31af-44f8-ad01-62ef842e769b/scratch';
+const SCRATCH_DIR = 'test-results/entrance';
 
 test('entrance screen renders, animates, toggles sound, and navigates without errors', async ({
   page,
@@ -62,4 +61,46 @@ test('entrance screen renders, animates, toggles sound, and navigates without er
   await page.screenshot({ path: `${SCRATCH_DIR}/phase2-entrance-mobile.png` });
 
   expect(errors).toEqual([]);
+});
+
+test('the player guide opens all topics without camera access or progress changes', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.cameraRequests = 0;
+    navigator.mediaDevices.getUserMedia = async () => {
+      window.cameraRequests++;
+      throw new Error('Guide must not start capture');
+    };
+  });
+  await page.goto('./');
+  const before = await page.evaluate(() => localStorage.getItem('chobi_craft_save_v1'));
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const dialog = page.getByRole('dialog');
+  await button('Menu').click();
+  for (const title of ['How to Play', 'FAQ', "What's New", 'About the Developer', 'Contact',
+    'Report a Bug', 'Privacy Policy', 'Terms & Conditions', 'Credits']) {
+    await dialog.getByRole('button', { name: title, exact: true }).click();
+    await expect(dialog).toHaveAccessibleName(title);
+    if (title === 'Report a Bug') {
+      await expect(dialog.getByRole('link')).toHaveAttribute('href', /chobi-craft\/issues\/new\?body=/);
+    }
+    await button('Back to menu').click();
+  }
+  await page.keyboard.press('Escape');
+  await expect(button('Menu')).toBeFocused();
+  expect(await page.evaluate(() => window.cameraRequests)).toBe(0);
+  expect(await page.evaluate(() => localStorage.getItem('chobi_craft_save_v1'))).toBe(before);
+  for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await button('Privacy').click();
+    await expect(dialog).toHaveAccessibleName('Privacy Policy');
+    await expect(dialog.getByRole('link').last()).toBeVisible();
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await button('Close').click();
+    await button('Help').click();
+    await expect(dialog).toHaveAccessibleName('How to Play');
+    await page.keyboard.press('Escape');
+    await expect(button('Help')).toBeFocused();
+  }
+  await button('GO TO ARENA').click();
+  await expect(page.locator('#app')).toHaveAttribute('data-screen', 'camera-permission');
 });
